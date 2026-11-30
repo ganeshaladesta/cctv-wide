@@ -554,4 +554,7 @@ export interface UnrasOutboundJob {
   processed_at?: string | null;
   next_retry_at?: string | null;
   locked_at?: string | null;
+  accepted_at?: string | null;
+  callback_received_at?: string | null;
+  callback_result?: string | null;
 }

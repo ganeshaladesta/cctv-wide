@@ -1,4 +1,7 @@
-import { protestStore } from "../src/lib/protest-store.ts";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
+
+const safeTestEnv = enableSafeLocalTestMode("unras-daily-multi-point");
+const { protestStore } = await import("../src/lib/protest-store.ts");
 
 async function runTests() {
   console.log("=== Testing UNRAS Daily Multi-Point Situational Monitoring ===");
@@ -212,7 +215,11 @@ async function runTests() {
   console.log(`\nALL 10 TESTS PASSED SUCCESSFULLY!`);
 }
 
-runTests().catch((err) => {
-  console.error("TEST FAILED:", err);
-  process.exit(1);
-});
+runTests()
+  .catch((err) => {
+    console.error("TEST FAILED:", err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    safeTestEnv.cleanup();
+  });

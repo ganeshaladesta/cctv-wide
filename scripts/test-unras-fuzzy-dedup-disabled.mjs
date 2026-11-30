@@ -12,20 +12,22 @@
  */
 
 import assert from "node:assert/strict";
-import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
+
+const safeTestEnv = enableSafeLocalTestMode("unras-fuzzy-dedup-disabled");
+const {
   calculateRolling7DayWindow,
   processRolling7DaySync
-} from "../src/lib/unras-rolling-sync.ts";
-import { protestStore } from "../src/lib/protest-store.ts";
+} = await import("../src/lib/unras-rolling-sync.ts");
+const { protestStore } = await import("../src/lib/protest-store.ts");
 
 console.log("================================================================================");
 console.log("=== SCC - EAGLE EYES: REGRESSION TEST - FUZZY DEDUP DISABLED IN INBOUND SYNC ===");
 console.log("================================================================================\n");
 
 async function runRegressionTestSuite() {
-  const dbPath = path.join(process.cwd(), "data", "pantau-nusantara.sqlite");
+  const dbPath = safeTestEnv.tempDbPath;
   const runId = Date.now();
   const testDate = "2026-11-25";
 
@@ -328,8 +330,12 @@ async function runRegressionTestSuite() {
   console.log("================================================================================\n");
 }
 
-runRegressionTestSuite().catch((err) => {
-  console.error("FATAL ERROR IN REGRESSION TEST SUITE:", err);
-  process.exit(1);
-});
+runRegressionTestSuite()
+  .catch((err) => {
+    console.error("FATAL ERROR IN REGRESSION TEST SUITE:", err);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    safeTestEnv.cleanup();
+  });
 

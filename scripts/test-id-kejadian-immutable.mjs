@@ -8,6 +8,9 @@
 import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 import http from "node:http";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
+
+enableSafeLocalTestMode("id-kejadian-immutable");
 import {
   buildOutboundPayload,
   dispatchOutboundSync,

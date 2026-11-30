@@ -53,7 +53,10 @@ function mapSupabaseRowToJob(row: any): UnrasOutboundJob {
     started_at: row.started_at,
     processed_at: row.processed_at,
     next_retry_at: normalizedNextRetry,
-    locked_at: normalizedLockedAt
+    locked_at: normalizedLockedAt,
+    accepted_at: row.accepted_at ? String(row.accepted_at) : null,
+    callback_received_at: row.callback_received_at ? String(row.callback_received_at) : null,
+    callback_result: row.callback_result ? String(row.callback_result) : null
   };
 }
 
@@ -67,6 +70,7 @@ export interface EnqueueResult {
 export interface WorkerExecutionResult {
   processed: number;
   succeeded: number;
+  accepted?: number;
   failed: number;
   retried: number;
   duration_ms: number;
@@ -90,7 +94,7 @@ function logQueueDiagnostic(info: {
   job_id?: string;
   protest_id?: string;
   id_unras?: string | null;
-  result: "queued" | "skipped" | "claimed" | "success" | "failed" | "retrying";
+  result: "queued" | "skipped" | "claimed" | "accepted" | "success" | "failed" | "retrying";
   http_status?: number | null;
   attempts?: number;
   duration_ms: number;
@@ -470,6 +474,23 @@ export async function processOutboundJob(
     };
   }
 
+  const validProtestId = typeof job.protest_id === "string" ? job.protest_id.trim() : "";
+  if (!validProtestId) {
+    const errorMsg = "Outbound job rejected: protest_id is missing on queue record.";
+    await updateOutboundJob(job.id, {
+      status: "failed",
+      last_error: errorMsg,
+      processed_at: new Date().toISOString(),
+      locked_at: null
+    });
+    return {
+      success: false,
+      status: "failed",
+      error: errorMsg,
+      duration_ms: Date.now() - startTime
+    };
+  }
+
   const sanitizedPayload = sanitizeOutboundPayload({
     ...(job.payload as OutboundSyncPayload),
     id_unras: validKey,
@@ -491,6 +512,7 @@ export async function processOutboundJob(
         "X-Sync-Event": "unras.updated",
         "X-Sync-Key": validKey,
         "X-Job-Id": job.id,
+        "X-Protest-Id": validProtestId,
         "X-Correlation-Id": correlationId
       },
       body: JSON.stringify(sanitizedPayload),
@@ -500,7 +522,38 @@ export async function processOutboundJob(
     clearTimeout(timeoutId);
     const durationMs = Date.now() - startTime;
 
-    // HTTP 200 or 204: Success
+    // HTTP 202 Accepted: Power Automate accepted the job for background Excel processing.
+    // Do NOT mark success or update status_sumber yet; wait for authenticated callback.
+    if (response.status === 202) {
+      const now = new Date().toISOString();
+      await updateOutboundJob(job.id, {
+        status: "processing",
+        accepted_at: now,
+        locked_at: now,
+        last_error: null
+      });
+
+      logQueueDiagnostic({
+        correlation_id: correlationId,
+        event: "unras.job.accepted_202",
+        job_id: job.id,
+        protest_id: job.protest_id,
+        id_unras: job.kode_unras,
+        result: "accepted",
+        http_status: 202,
+        attempts: job.attempts,
+        duration_ms: durationMs
+      });
+
+      return {
+        success: true,
+        status: "accepted",
+        http_status: 202,
+        duration_ms: durationMs
+      };
+    }
+
+    // HTTP 200 or 204: Synchronous Success
     if (response.status === 200 || response.status === 204) {
       const now = new Date().toISOString();
       const confirmedStatusSumber: SourceStatusCategory = mapSCCStatusToExcelStatus(
@@ -649,10 +702,20 @@ export async function processOutboundJob(
       };
     }
 
-    // 5xx or other server response: calculate retry
+    // 5xx or other server response: treat HTTP 504 Gateway Timeout as ambiguous (halt auto-retry)
     const errorText = await response.text().catch(() => "");
-    const errorMsg = `Power Automate merespons HTTP ${response.status}: ${errorText || "Server Error"}`;
-    return await handleJobFailure(job, errorMsg, response.status, correlationId, startTime);
+    const isAmbiguousGatewayTimeout = response.status === 504;
+    const errorMsg = isAmbiguousGatewayTimeout
+      ? `Power Automate merespons HTTP 504 Gateway Timeout (${errorText || "Gateway Timeout"}). Status eksekusi Excel Table3 tidak diketahui; retry otomatis dinonaktifkan untuk mencegah eksekusi ganda.`
+      : `Power Automate merespons HTTP ${response.status}: ${errorText || "Server Error"}`;
+    return await handleJobFailure(
+      job,
+      errorMsg,
+      response.status,
+      correlationId,
+      startTime,
+      isAmbiguousGatewayTimeout
+    );
 
   } catch (err: any) {
     clearTimeout(timeoutId);
@@ -801,6 +864,7 @@ export async function resetStaleOutboundJobLocks(timeoutMs = STALE_LOCK_WINDOW_M
     const supabase = getSupabaseAdminClient();
     if (supabase) {
       try {
+        // 1. Reset jobs that crashed before 202 acceptance
         const { data } = await supabase
           .from("unras_outbound_jobs")
           .update({
@@ -809,10 +873,39 @@ export async function resetStaleOutboundJobLocks(timeoutMs = STALE_LOCK_WINDOW_M
             updated_at: nowIso
           })
           .eq("status", "processing")
+          .is("accepted_at", null)
+          .is("callback_received_at", null)
           .lt("locked_at", threshold)
           .select("id");
         if (data) {
           resetCount += data.length;
+        }
+
+        // 2. Jobs that received 202 Accepted but timed out waiting for callback MUST NOT auto-retry
+        const { data: callbackTimedOut } = await supabase
+          .from("unras_outbound_jobs")
+          .update({
+            status: "failed",
+            locked_at: null,
+            next_retry_at: PERMANENT_FAILED_SENTINEL_RETRY_AT,
+            processed_at: nowIso,
+            last_error: "Power Automate menerima job (HTTP 202) namun callback konfirmasi tidak diterima dalam 5 menit (callback timeout). Gunakan Retry manual jika Excel belum terbarui.",
+            updated_at: nowIso
+          })
+          .eq("status", "processing")
+          .not("accepted_at", "is", null)
+          .is("callback_received_at", null)
+          .lt("locked_at", threshold)
+          .select("id, protest_id");
+        if (callbackTimedOut && callbackTimedOut.length > 0) {
+          resetCount += callbackTimedOut.length;
+          for (const timedOutJob of callbackTimedOut) {
+            if (timedOutJob.protest_id) {
+              await updateProtestSyncStatusIfLatestJob(timedOutJob.protest_id, timedOutJob.id, {
+                outbound_sync_status: "failed"
+              });
+            }
+          }
         }
       } catch (err: any) {
         console.warn("[OutboundQueue] Supabase resetStaleLocks warning:", err?.message || err);
@@ -975,6 +1068,7 @@ export async function runOutboundSyncWorker(options: {
   const results: WorkerExecutionResult = {
     processed: 0,
     succeeded: 0,
+    accepted: 0,
     failed: 0,
     retried: 0,
     duration_ms: 0,
@@ -1012,7 +1106,9 @@ export async function runOutboundSyncWorker(options: {
       error: res.error
     });
 
-    if (res.success) {
+    if (res.success && res.status === "accepted") {
+      results.accepted = (results.accepted || 0) + 1;
+    } else if (res.success) {
       results.succeeded++;
     } else {
       // If still pending with next_retry_at, it's scheduled for retry
@@ -1091,6 +1187,9 @@ export async function retryOutboundJob(jobId: string): Promise<boolean> {
     status: "pending",
     locked_at: null,
     next_retry_at: now,
+    accepted_at: null,
+    callback_received_at: null,
+    callback_result: null,
     updated_at: now
   });
 
@@ -1104,4 +1203,194 @@ export async function retryOutboundJob(jobId: string): Promise<boolean> {
   }
 
   return true;
+}
+
+export interface OutboundCallbackInput {
+  job_id: string;
+  protest_id: string;
+  kode_unras?: string;
+  result: "success" | "not_found" | "conflict" | "failed";
+  error?: string | null;
+}
+
+export interface OutboundCallbackOutcome {
+  ok: boolean;
+  httpStatus: number;
+  idempotent?: boolean;
+  stale_ignored?: boolean;
+  job_status?: string;
+  status_sumber?: SourceStatusCategory | null;
+  error?: string;
+}
+
+/**
+ * Atomically transitions an in-flight ('processing' & callback_received_at IS NULL) job to terminal state.
+ * Guarantees at most ONE callback or stale-lock cleanup wins finalization.
+ */
+async function finalizeOutboundJobCallbackAtomic(
+  jobId: string,
+  updates: {
+    status: "success" | "failed";
+    last_error: string | null;
+    processed_at: string;
+    callback_received_at: string;
+    callback_result: string;
+  }
+): Promise<boolean> {
+  const nowIso = new Date().toISOString();
+  const nextRetry = updates.status === "failed" ? PERMANENT_FAILED_SENTINEL_RETRY_AT : null;
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseAdminClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("unras_outbound_jobs")
+        .update({
+          status: updates.status,
+          last_error: updates.last_error,
+          processed_at: updates.processed_at,
+          callback_received_at: updates.callback_received_at,
+          callback_result: updates.callback_result,
+          locked_at: null,
+          next_retry_at: nextRetry,
+          updated_at: nowIso
+        })
+        .eq("id", jobId)
+        .eq("status", "processing")
+        .is("callback_received_at", null)
+        .select("id");
+
+      if (!error) {
+        const wonRemote = Array.isArray(data) && data.length === 1;
+        if (wonRemote) {
+          try {
+            protestStore.finalizeOutboundJobCallbackLocal(jobId, {
+              ...updates,
+              next_retry_at: null
+            });
+          } catch {}
+        }
+        return wonRemote;
+      }
+      console.warn("[OutboundQueue] Supabase atomic callback finalize warning, falling back to local:", error.message);
+    }
+  }
+
+  return protestStore.finalizeOutboundJobCallbackLocal(jobId, {
+    ...updates,
+    next_retry_at: null
+  });
+}
+
+/**
+ * Processes an authenticated asynchronous callback from Power Automate SCC_TO_UNRAS_EXCEL.
+ * Enforces job/protest association, atomic idempotency, stale-job protection, and authoritative
+ * status_sumber derivation from the stored job payload.
+ */
+export async function applyOutboundCallbackResult(
+  input: OutboundCallbackInput
+): Promise<OutboundCallbackOutcome> {
+  const job = await getOutboundJobById(input.job_id);
+  if (!job) {
+    return { ok: false, httpStatus: 404, error: `Job '${input.job_id}' tidak ditemukan.` };
+  }
+
+  if (job.protest_id !== input.protest_id) {
+    return {
+      ok: false,
+      httpStatus: 409,
+      error: `protest_id '${input.protest_id}' tidak cocok dengan job '${input.job_id}'.`
+    };
+  }
+
+  if (input.kode_unras && job.kode_unras !== input.kode_unras) {
+    return {
+      ok: false,
+      httpStatus: 409,
+      error: `kode_unras '${input.kode_unras}' tidak cocok dengan job '${input.job_id}'.`
+    };
+  }
+
+  // Fast-path idempotency check before attempting atomic transition
+  if (job.status !== "processing" || job.callback_received_at) {
+    return {
+      ok: true,
+      httpStatus: 200,
+      idempotent: true,
+      job_status: job.status
+    };
+  }
+
+  const now = new Date().toISOString();
+  const isSuccess = input.result === "success";
+  const errorMessage = isSuccess
+    ? null
+    : input.error?.trim() ||
+      (input.result === "not_found"
+        ? `ID UNRAS '${job.kode_unras}' tidak ditemukan di Excel Table3.`
+        : input.result === "conflict"
+        ? `ID UNRAS '${job.kode_unras}' ambigu di Excel Table3.`
+        : "Power Automate melaporkan kegagalan pembaruan Excel.");
+
+  // Atomic conditional finalization: WHERE id = ? AND status = 'processing' AND callback_received_at IS NULL
+  const won = await finalizeOutboundJobCallbackAtomic(job.id, {
+    status: isSuccess ? "success" : "failed",
+    last_error: errorMessage,
+    processed_at: now,
+    callback_received_at: now,
+    callback_result: input.result
+  });
+
+  if (!won) {
+    // Lost race to a concurrent duplicate callback or stale-lock cleanup: return idempotent without mutating protest
+    const currentJob = await getOutboundJobById(job.id);
+    return {
+      ok: true,
+      httpStatus: 200,
+      idempotent: true,
+      job_status: currentJob?.status || job.status
+    };
+  }
+
+  const latestJob = await getLatestOutboundJobByProtestId(job.protest_id);
+  const isStaleJob = Boolean(latestJob && latestJob.id !== job.id);
+
+  if (isStaleJob) {
+    return {
+      ok: true,
+      httpStatus: 200,
+      stale_ignored: true,
+      job_status: isSuccess ? "success" : "failed",
+      status_sumber: null
+    };
+  }
+
+  if (isSuccess) {
+    const confirmedStatusSumber = mapSCCStatusToExcelStatus(
+      (job.payload as OutboundSyncPayload)?.fields?.["STATUS KEJADIAN"]
+    );
+
+    await updateProtestSyncStatusIfLatestJob(job.protest_id, job.id, {
+      outbound_sync_status: "success",
+      last_outbound_synced_at: now,
+      status_sumber: confirmedStatusSumber
+    });
+
+    return {
+      ok: true,
+      httpStatus: 200,
+      job_status: "success",
+      status_sumber: confirmedStatusSumber
+    };
+  }
+
+  await updateProtestSyncStatusIfLatestJob(job.protest_id, job.id, {
+    outbound_sync_status: "failed"
+  });
+
+  return {
+    ok: true,
+    httpStatus: 200,
+    job_status: "failed"
+  };
 }

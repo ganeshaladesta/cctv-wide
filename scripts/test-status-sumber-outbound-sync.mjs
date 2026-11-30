@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
 import { protestStore } from "../src/lib/protest-store.ts";
+
+enableSafeLocalTestMode("status-sumber-outbound-sync");
 import {
   enqueueOutboundSync,
   claimPendingOutboundJob,

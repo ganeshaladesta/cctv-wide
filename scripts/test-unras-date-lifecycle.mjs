@@ -5,6 +5,9 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
+
+const safeTestEnv = enableSafeLocalTestMode("unras-date-lifecycle");
 
 console.log("=== SCC EAGLE EYES: UNRAS DATE FILTER LIFECYCLE TEST SUITE ===\n");
 

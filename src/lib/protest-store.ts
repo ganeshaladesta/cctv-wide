@@ -315,6 +315,7 @@ class ProtestDataStore {
   private memorySyncLogs: ProtestSyncLog[] = [];
   private memoryIdentityRegistry = new Map<string, IdentityRegistryEntry>();
   private memoryReviewQueue = new Map<string, ReviewQueueItem>();
+  private customDbPath: string | null = null;
 
   constructor() {
     // Lazy SQLite initialization: do not open pantau-nusantara.sqlite during module evaluation
@@ -324,15 +325,40 @@ class ProtestDataStore {
     return this.dbInitialized;
   }
 
+  /**
+   * Test-only isolation: redirects SQLite to a temporary file before lazy init().
+   */
+  public setTestDatabasePath(dbPath: string): void {
+    if (this.dbInitialized) {
+      if (this.customDbPath === dbPath) return;
+      throw new Error("Cannot switch SQLite database path after ProtestDataStore has been initialized.");
+    }
+    this.customDbPath = dbPath;
+  }
+
+  public getDatabasePathForTest(): string {
+    return this.customDbPath || path.join(process.cwd(), "data", "pantau-nusantara.sqlite");
+  }
+
+  public closeForTest(): void {
+    if (this.db) {
+      try {
+        this.db.close();
+      } catch {}
+      this.db = null;
+      this.dbInitialized = false;
+    }
+  }
+
   private init() {
     if (this.dbInitialized) return;
-    const dataDir = path.join(process.cwd(), "data");
-    const dbPath = path.join(dataDir, "pantau-nusantara.sqlite");
+    const dbPath = this.customDbPath || path.join(process.cwd(), "data", "pantau-nusantara.sqlite");
+    const dbDir = path.dirname(dbPath);
     const schemaPath = path.join(process.cwd(), "src", "lib", "db", "schema.sql");
 
     try {
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
+      if (!fs.existsSync(dbDir)) {
+        fs.mkdirSync(dbDir, { recursive: true });
       }
 
       this.db = new DatabaseSync(dbPath);
@@ -566,13 +592,26 @@ class ProtestDataStore {
             started_at TEXT,
             processed_at TEXT,
             next_retry_at TEXT,
-            locked_at TEXT
+            locked_at TEXT,
+            accepted_at TEXT,
+            callback_received_at TEXT,
+            callback_result TEXT
           );
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_status ON unras_outbound_jobs(status);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_protest_id ON unras_outbound_jobs(protest_id);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_kode_unras ON unras_outbound_jobs(kode_unras);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_created_at ON unras_outbound_jobs(created_at);
         `);
+        const jobCols = (this.db.prepare("PRAGMA table_info(unras_outbound_jobs)").all() as Array<{ name: string }>).map((c) => c.name);
+        if (!jobCols.includes("accepted_at")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN accepted_at TEXT;");
+        }
+        if (!jobCols.includes("callback_received_at")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN callback_received_at TEXT;");
+        }
+        if (!jobCols.includes("callback_result")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN callback_result TEXT;");
+        }
       } catch (errMigration013) {
         console.warn("[ProtestDataStore] Migration 013 init notice:", errMigration013);
       }
@@ -4315,6 +4354,9 @@ class ProtestDataStore {
     if (updates.processed_at !== undefined) { fields.push("processed_at = ?"); values.push(updates.processed_at ?? null); }
     if (updates.next_retry_at !== undefined) { fields.push("next_retry_at = ?"); values.push(updates.next_retry_at ?? null); }
     if (updates.locked_at !== undefined) { fields.push("locked_at = ?"); values.push(updates.locked_at ?? null); }
+    if (updates.accepted_at !== undefined) { fields.push("accepted_at = ?"); values.push(updates.accepted_at ?? null); }
+    if (updates.callback_received_at !== undefined) { fields.push("callback_received_at = ?"); values.push(updates.callback_received_at ?? null); }
+    if (updates.callback_result !== undefined) { fields.push("callback_result = ?"); values.push(updates.callback_result ?? null); }
     fields.push("updated_at = ?");
     values.push(new Date().toISOString());
 
@@ -4356,7 +4398,10 @@ class ProtestDataStore {
       started_at: row.started_at,
       processed_at: row.processed_at,
       next_retry_at: row.next_retry_at,
-      locked_at: row.locked_at
+      locked_at: row.locked_at,
+      accepted_at: row.accepted_at || null,
+      callback_received_at: row.callback_received_at || null,
+      callback_result: row.callback_result || null
     };
   }
 
@@ -4386,22 +4431,80 @@ class ProtestDataStore {
       started_at: row.started_at,
       processed_at: row.processed_at,
       next_retry_at: row.next_retry_at,
-      locked_at: row.locked_at
+      locked_at: row.locked_at,
+      accepted_at: row.accepted_at || null,
+      callback_received_at: row.callback_received_at || null,
+      callback_result: row.callback_result || null
     };
   }
 
   resetStaleOutboundJobLocksLocal(timeoutMs = 5 * 60 * 1000): number {
     this.init();
     if (!this.db) return 0;
+    const now = new Date().toISOString();
     const threshold = new Date(Date.now() - timeoutMs).toISOString();
-    const result = this.db.prepare(`
+    // 1. Jobs that crashed before 202 acceptance can safely be reset to pending
+    const resetResult = this.db.prepare(`
       UPDATE unras_outbound_jobs
       SET status = 'pending',
           locked_at = NULL,
           updated_at = ?
-      WHERE status = 'processing' AND locked_at < ?
-    `).run(new Date().toISOString(), threshold);
-    return Number(result.changes || 0);
+      WHERE status = 'processing' AND locked_at < ? AND accepted_at IS NULL AND callback_received_at IS NULL
+    `).run(now, threshold);
+    // 2. Jobs that received 202 Accepted but timed out waiting for callback MUST NOT auto-retry (ambiguous Excel state)
+    const timedOutResult = this.db.prepare(`
+      UPDATE unras_outbound_jobs
+      SET status = 'failed',
+          locked_at = NULL,
+          next_retry_at = NULL,
+          processed_at = ?,
+          last_error = COALESCE(last_error, 'Power Automate menerima job (HTTP 202) namun callback konfirmasi tidak diterima dalam batas waktu (callback timeout). Gunakan Retry manual jika Excel belum terbarui.'),
+          updated_at = ?
+      WHERE status = 'processing' AND locked_at < ? AND accepted_at IS NOT NULL AND callback_received_at IS NULL
+    `).run(now, now, threshold);
+    return Number(resetResult.changes || 0) + Number(timedOutResult.changes || 0);
+  }
+
+  /**
+   * Atomically finalizes an in-flight ('processing') outbound job on callback arrival.
+   * Returns true ONLY if this call transitioned the job from status='processing' AND callback_received_at IS NULL.
+   */
+  finalizeOutboundJobCallbackLocal(
+    id: string,
+    updates: {
+      status: "success" | "failed";
+      last_error: string | null;
+      processed_at: string;
+      callback_received_at: string;
+      callback_result: string;
+      next_retry_at?: string | null;
+    }
+  ): boolean {
+    this.init();
+    if (!this.db) return false;
+    const now = new Date().toISOString();
+    const result = this.db.prepare(`
+      UPDATE unras_outbound_jobs
+      SET status = ?,
+          last_error = ?,
+          processed_at = ?,
+          callback_received_at = ?,
+          callback_result = ?,
+          locked_at = NULL,
+          next_retry_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'processing' AND callback_received_at IS NULL
+    `).run(
+      updates.status,
+      updates.last_error,
+      updates.processed_at,
+      updates.callback_received_at,
+      updates.callback_result,
+      updates.next_retry_at ?? null,
+      now,
+      id
+    );
+    return Number(result.changes || 0) === 1;
   }
 
   hasRecoverablePendingJobsLocal(graceWindowMs = 8000): boolean {

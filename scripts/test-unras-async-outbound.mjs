@@ -6,7 +6,10 @@
 import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 import http from "node:http";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
 import { protestStore } from "../src/lib/protest-store.ts";
+
+enableSafeLocalTestMode("unras-async-outbound");
 import {
   enqueueOutboundSync,
   claimPendingOutboundJob,

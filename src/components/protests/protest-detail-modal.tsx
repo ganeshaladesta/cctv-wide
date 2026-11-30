@@ -104,6 +104,8 @@ export function ProtestDetailModal({
     attempts: number;
     max_attempts: number;
     last_error?: string | null;
+    accepted_at?: string | null;
+    callback_received_at?: string | null;
     processed_at?: string | null;
     last_outbound_synced_at?: string | null;
     job_id?: string | null;
@@ -923,7 +925,7 @@ export function ProtestDetailModal({
                           )}
                           {syncInfo?.status === "processing" && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                              <RefreshCw className="w-3 h-3 animate-spin" /> Sedang menyinkronkan Excel
+                              <RefreshCw className="w-3 h-3 animate-spin" /> {syncInfo.accepted_at ? "Diproses Power Automate" : "Sedang menyinkronkan Excel"}
                             </span>
                           )}
                           {syncInfo?.status === "success" && (
