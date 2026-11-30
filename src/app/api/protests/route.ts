@@ -33,7 +33,9 @@ export async function GET(request: NextRequest) {
       page: searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 1,
       limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 20,
       sort_by: (searchParams.get('sort_by') as any) || 'tanggal',
-      sort_order: (searchParams.get('sort_order') as any) || 'desc'
+      sort_order: (searchParams.get('sort_order') as any) || 'desc',
+      view: searchParams.get('view') === 'summary' ? 'summary' : 'full',
+      include_count: searchParams.get('include_count') !== 'false'
     };
 
     const result = await protestStore.queryProtests(filters);

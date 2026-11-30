@@ -44,7 +44,7 @@ function scheduleBackgroundWorkerRecovery(task: () => Promise<any>) {
 export async function GET(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const protest = await protestStore.getProtestById(id);
+    const protest = await protestStore.getProtestSyncMetadataById(id);
 
     if (!protest) {
       return NextResponse.json(
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const protest = await protestStore.getProtestById(id);
+    const protest = await protestStore.getProtestSyncMetadataById(id);
 
     if (!protest) {
       return NextResponse.json(

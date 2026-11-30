@@ -123,6 +123,72 @@ function mapRowToProtest(row: any): ProtestEvent {
   };
 }
 
+export const PROTEST_SUMMARY_COLUMNS = [
+  "id",
+  "id_kejadian",
+  "kode_unras",
+  "tanggal",
+  "waktu_mulai",
+  "waktu_selesai",
+  "event_datetime",
+  "lokasi",
+  "titik_kumpul",
+  "sasaran_aksi",
+  "isu_tuntutan",
+  "estimasi_massa_source",
+  "organisasi_kelompok",
+  "korlap_pimpinan",
+  "wilayah_hukum",
+  "provinsi",
+  "kota_kabupaten",
+  "keterangan_source",
+  "status",
+  "status_sumber",
+  "urgency",
+  "category_id",
+  "validated_lat",
+  "validated_lng",
+  "has_coordinates",
+  "actual_crowd_size",
+  "situation_summary",
+  "is_archived",
+  "completed_at",
+  "completed_by_id",
+  "completed_by_name",
+  "suggested_lat",
+  "suggested_lng",
+  "suggested_address",
+  "geocoding_provider",
+  "geocoding_confidence",
+  "location_validation_status",
+  "validated_at",
+  "validated_by_id",
+  "validated_by_name",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "last_synced_at",
+  "source_type",
+  "urutan_bulan",
+  "tahun",
+  "bulan",
+  "kategori_kejadian",
+  "kp_kpw",
+  "regional",
+  "kategori_isu",
+  "dampak",
+  "keterangan_dampak",
+  "nama_pelapor",
+  "info_awal",
+  "tindak_lanjut",
+  "progres_asistensi",
+  "realisasi",
+  "tujuan",
+  "jarak_lokasi_unras",
+  "last_outbound_synced_at",
+  "outbound_sync_status"
+].join(",");
+
 /**
  * 1. Query Protests with Filtering & Pagination from Supabase
  */
@@ -139,9 +205,12 @@ export async function queryProtestsFromSupabase(filters: ProtestFilterParams = {
   const limit = Math.min(500, Math.max(1, Number(filters.limit) || 20));
   const offset = (page - 1) * limit;
 
+  const selectColumns = filters.view === "summary" ? PROTEST_SUMMARY_COLUMNS : "*";
+  const includeCount = filters.include_count !== false;
+
   let query = supabase
     .from("protests")
-    .select("*", { count: "exact" })
+    .select(selectColumns, includeCount ? { count: "exact" } : undefined)
     .is("deleted_at", null);
 
   // Status Filter
@@ -253,7 +322,7 @@ export async function queryProtestsFromSupabase(filters: ProtestFilterParams = {
   await attachCameraLinksInSupabase(protests);
 
   return {
-    total: count || 0,
+    total: includeCount ? (count || 0) : protests.length,
     page,
     limit,
     data: protests
@@ -279,14 +348,18 @@ async function attachCameraLinksInSupabase(protests: ProtestEvent[]): Promise<vo
       .in("protest_id", protestIds)
       .order("distance_meters", { ascending: true });
 
-    if (error || !Array.isArray(data)) {
+    if (error || !Array.isArray(data) || data.length === 0) {
       for (const p of protests) {
-        if (!Array.isArray(p.camera_links)) p.camera_links = [];
+        if (!Array.isArray(p.camera_links) || data?.length === 0) p.camera_links = [];
       }
       return;
     }
 
-    const cctvStore = getDataStore();
+    let cachedStore: ReturnType<typeof getDataStore> | null = null;
+    const getCameraIfNeeded = (cameraId: string) => {
+      cachedStore ??= getDataStore();
+      return cachedStore.getCameraById(cameraId);
+    };
     const linksByProtest = new Map<string, ProtestCameraLink[]>();
     const seenPerProtest = new Map<string, Set<string>>();
 
@@ -303,7 +376,8 @@ async function attachCameraLinksInSupabase(protests: ProtestEvent[]): Promise<vo
       if (seen.has(cameraId)) continue;
       seen.add(cameraId);
 
-      const cam = cctvStore.getCameraById(cameraId);
+      const hasStoredMeta = Boolean(l.camera_name && l.camera_stream_url);
+      const cam = hasStoredMeta ? undefined : getCameraIfNeeded(cameraId);
       const linkObj: ProtestCameraLink = {
         id: String(l.id),
         protest_id: protestId,
@@ -377,6 +451,49 @@ export async function getProtestByIdFromSupabase(id: string): Promise<ProtestEve
   const protest = mapRowToProtest(data);
   await attachCameraLinksInSupabase([protest]);
   return protest;
+}
+
+export interface ProtestSyncMetadata {
+  id: string;
+  kode_unras: string | null;
+  status_sumber: SourceStatusCategory | null;
+  outbound_sync_status: "none" | "pending" | "processing" | "success" | "failed";
+  last_outbound_synced_at: string | null;
+}
+
+/**
+ * 2B. Lightweight Sync Status Metadata Lookup from Supabase
+ * Selects only the 5 fields required by /api/protests/[id]/sync-status (no points or CCTV catalog).
+ */
+export async function getProtestSyncMetadataFromSupabase(
+  id: string
+): Promise<ProtestSyncMetadata | null> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return null;
+
+  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+  let query = supabase
+    .from("protests")
+    .select("id, kode_unras, status_sumber, outbound_sync_status, last_outbound_synced_at")
+    .is("deleted_at", null);
+
+  if (isUUID) {
+    query = query.eq("id", id);
+  } else {
+    query = query.or(`id_kejadian.eq.${id},kode_unras.eq.${id}`);
+  }
+
+  const { data, error } = await query.maybeSingle();
+  if (error || !data) return null;
+
+  return {
+    id: String(data.id),
+    kode_unras: data.kode_unras ? String(data.kode_unras) : null,
+    status_sumber: (data.status_sumber as SourceStatusCategory) || null,
+    outbound_sync_status: (data.outbound_sync_status as ProtestSyncMetadata["outbound_sync_status"]) || "none",
+    last_outbound_synced_at: data.last_outbound_synced_at ? String(data.last_outbound_synced_at) : null
+  };
 }
 
 /**
@@ -786,10 +903,15 @@ export async function fetchCameraLinksFromSupabase(protestId: string): Promise<P
     .select("*")
     .eq("protest_id", protest.id);
 
-  if (error || !data) return [];
-  const cctvStore = getDataStore();
+  if (error || !data || data.length === 0) return [];
+  let cachedStore: ReturnType<typeof getDataStore> | null = null;
+  const getCameraIfNeeded = (cameraId: string) => {
+    cachedStore ??= getDataStore();
+    return cachedStore.getCameraById(cameraId);
+  };
   return data.map((l) => {
-    const cam = cctvStore.getCameraById(l.camera_id);
+    const hasStoredMeta = Boolean(l.camera_name && l.camera_stream_url);
+    const cam = hasStoredMeta ? undefined : getCameraIfNeeded(l.camera_id);
     return {
       id: l.id,
       protest_id: l.protest_id,
@@ -923,11 +1045,61 @@ export async function fetchStatusHistoryFromSupabase(protestId: string): Promise
 
 /**
  * 9. KPI Statistics Directly from Supabase
+ * Uses single-round-trip RPC `get_unras_protest_stats` when available, with automatic fallback to the 18-query legacy path.
  */
 export async function fetchStatsFromSupabase(): Promise<ProtestStats> {
   const supabase = getSupabaseAdminClient();
   if (!supabase) throw new Error("Supabase is not configured.");
 
+  const todayWib = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const startWib = new Date(`${todayWib}T00:00:00+07:00`);
+  const endWib = new Date(startWib.getTime() + 86400000);
+  const startUtcIso = startWib.toISOString();
+  const endUtcIso = endWib.toISOString();
+
+  try {
+    const { data: rpcData, error: rpcError } = await supabase.rpc("get_unras_protest_stats", {
+      p_today_wib: todayWib,
+      p_start_utc: startUtcIso,
+      p_end_utc: endUtcIso
+    });
+
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (!rpcError && row && typeof row === "object") {
+      return {
+        total_events: Number(row.total_events || 0),
+        scheduled_events: Number(row.scheduled_events || 0),
+        ongoing_events: Number(row.ongoing_events || 0),
+        monitoring_events: Number(row.monitoring_events || 0),
+        completed_events: Number(row.completed_events || 0),
+        cancelled_events: Number(row.cancelled_events || 0),
+        high_critical_urgency: Number(row.high_critical_urgency || 0),
+        events_without_coords: Number(row.events_without_coords || 0),
+        pending_validation_count: Number(row.pending_validation_count || 0),
+        verified_locations_count: Number(row.verified_locations_count || 0),
+        today_events: Number(row.today_events || 0),
+        completed_today: Number(row.completed_today || 0),
+        total_camera_links: Number(row.total_camera_links || 0),
+        last_successful_sync: row.last_successful_sync ? String(row.last_successful_sync) : null,
+        source_status_scheduled: Number(row.source_status_scheduled || 0),
+        source_status_ongoing: Number(row.source_status_ongoing || 0),
+        source_status_completed: Number(row.source_status_completed || 0),
+        source_status_unspecified: Number(row.source_status_unspecified || 0)
+      };
+    }
+  } catch {
+    // Fall back to legacy multi-query implementation if RPC is not yet deployed
+  }
+
+  return fetchStatsFromSupabaseLegacy(supabase, todayWib, startUtcIso, endUtcIso);
+}
+
+export async function fetchStatsFromSupabaseLegacy(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+  todayWib: string,
+  startUtcIso: string,
+  endUtcIso: string
+): Promise<ProtestStats> {
   const [
     totalRes,
     schedRes,
@@ -963,12 +1135,6 @@ export async function fetchStatsFromSupabase(): Promise<ProtestStats> {
     supabase.from("protests").select("*", { count: "exact", head: true }).is("deleted_at", null).eq("status_sumber", "Selesai"),
     supabase.from("protests").select("*", { count: "exact", head: true }).is("deleted_at", null).is("status_sumber", null)
   ]);
-
-  const todayWib = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-  const startWib = new Date(`${todayWib}T00:00:00+07:00`);
-  const endWib = new Date(startWib.getTime() + 86400000);
-  const startUtcIso = startWib.toISOString();
-  const endUtcIso = endWib.toISOString();
 
   const [todayRes, completedTodayRes] = await Promise.all([
     supabase
@@ -1074,12 +1240,17 @@ export async function fetchDailySituationOverviewFromSupabase(dateStr: string): 
         .from("protest_camera_links")
         .select("*")
         .in("protest_id", protestIds);
-      if (!lkErr && Array.isArray(linkRows)) {
-        const cctvStore = getDataStore();
+      if (!lkErr && Array.isArray(linkRows) && linkRows.length > 0) {
+        let cachedStore: ReturnType<typeof getDataStore> | null = null;
+        const getCameraIfNeeded = (cameraId: string) => {
+          cachedStore ??= getDataStore();
+          return cachedStore.getCameraById(cameraId);
+        };
         for (const r of linkRows) {
           const camId = r.camera_id ? String(r.camera_id).trim() : "";
           if (!camId) continue;
-          const cam = cctvStore.getCameraById(camId);
+          const hasStoredMeta = Boolean(r.camera_name && r.camera_stream_url);
+          const cam = hasStoredMeta ? undefined : getCameraIfNeeded(camId);
           const lk: ProtestCameraLink = {
             id: String(r.id),
             protest_id: String(r.protest_id),

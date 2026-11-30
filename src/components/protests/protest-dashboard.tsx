@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Search,
   Filter,
@@ -233,6 +233,7 @@ export function ProtestDashboard({
       const params = new URLSearchParams();
       params.set("page", String(page));
       params.set("limit", String(limit));
+      params.set("view", "summary");
 
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       if (statusFilter !== "all") params.set("status", statusFilter);
@@ -321,17 +322,26 @@ export function ProtestDashboard({
     return () => window.removeEventListener("scc-protest-updated", handleProtestUpdated);
   }, [fetchProtests]);
 
-  // Poll independent outbound sync status for all active pending/processing records concurrently
-  useEffect(() => {
-    const activeIds = Object.entries(recordSyncStates)
-      .filter(([, state]) => state.status === "pending" || state.status === "processing")
-      .map(([id]) => id);
+  // Poll independent outbound sync status ONLY for active pending/processing records, with per-record in-flight guard and visibility pause
+  const inFlightSyncPollsRef = useRef<Set<string>>(new Set());
+  const activeSyncIdsKey = Object.entries(recordSyncStates)
+    .filter(([, state]) => state.status === "pending" || state.status === "processing")
+    .map(([id]) => id)
+    .sort()
+    .join(",");
 
+  useEffect(() => {
+    if (!activeSyncIdsKey) return;
+    const activeIds = activeSyncIdsKey.split(",").filter(Boolean);
     if (activeIds.length === 0) return;
 
     const pollActiveRecords = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+
       await Promise.allSettled(
         activeIds.map(async (id) => {
+          if (inFlightSyncPollsRef.current.has(id)) return;
+          inFlightSyncPollsRef.current.add(id);
           try {
             const res = await fetch(`/api/protests/${id}/sync-status`, { cache: "no-store" });
             const json = await res.json();
@@ -366,14 +376,33 @@ export function ProtestDashboard({
                 fetchStats();
               }
             }
-          } catch {}
+          } catch {
+          } finally {
+            inFlightSyncPollsRef.current.delete(id);
+          }
         })
       );
     };
 
     const interval = setInterval(pollActiveRecords, 3500);
-    return () => clearInterval(interval);
-  }, [recordSyncStates]);
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void pollActiveRecords();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
+  }, [activeSyncIdsKey]);
 
   const handleRetryRecordSync = async (protestId: string) => {
     setRecordSyncStates((prev) => ({

@@ -380,6 +380,8 @@ export interface ProtestFilterParams {
   limit?: number;
   sort_by?: "tanggal" | "created_at" | "urgency" | "status";
   sort_order?: "asc" | "desc";
+  view?: "full" | "summary"; // Explicit backward-compatible projection; defaults to "full"
+  include_count?: boolean; // Optional exact count; defaults to true
 }
 
 /**
