@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { getProtestStore } from "../src/lib/protest-store.ts";
+import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
+
+const safeTestEnv = enableSafeLocalTestMode("cctv-link-indicator");
+const { getProtestStore } = await import("../src/lib/protest-store.ts");
 
 function formatCctvIndicator(cameraLinks) {
   const validLinks = (Array.isArray(cameraLinks) ? cameraLinks : []).filter(
@@ -126,6 +129,7 @@ async function runTests() {
     if (store.memoryEvents) {
       store.memoryEvents.delete(protestId);
     }
+    safeTestEnv.cleanup();
   }
 
   console.log("=== ALL 6 CCTV LINK INDICATOR TEST CASES PASSED ===");

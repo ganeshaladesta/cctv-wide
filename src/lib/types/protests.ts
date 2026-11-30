@@ -380,6 +380,8 @@ export interface ProtestFilterParams {
   limit?: number;
   sort_by?: "tanggal" | "created_at" | "urgency" | "status";
   sort_order?: "asc" | "desc";
+  view?: "full" | "summary"; // Explicit backward-compatible projection; defaults to "full"
+  include_count?: boolean; // Optional exact count; defaults to true
 }
 
 /**
@@ -552,4 +554,7 @@ export interface UnrasOutboundJob {
   processed_at?: string | null;
   next_retry_at?: string | null;
   locked_at?: string | null;
+  accepted_at?: string | null;
+  callback_received_at?: string | null;
+  callback_result?: string | null;
 }

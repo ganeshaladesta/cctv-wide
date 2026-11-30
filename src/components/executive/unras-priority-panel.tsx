@@ -56,6 +56,8 @@ export interface UnrasPriorityPanelProps {
   operationalDate?: string;
   currentOperationalDate?: string;
   onOperationalDateChange?: (date: string) => void;
+  dailyOverview?: DailyUnrasSituationOverview | null;
+  loadingDailyOverview?: boolean;
 }
 
 export function UnrasPriorityPanel({
@@ -75,7 +77,9 @@ export function UnrasPriorityPanel({
   loadingCameras,
   operationalDate,
   currentOperationalDate,
-  onOperationalDateChange
+  onOperationalDateChange,
+  dailyOverview: parentDailyOverview,
+  loadingDailyOverview: parentLoadingDailyOverview = false
 }: UnrasPriorityPanelProps) {
   // Sidebar tab: 'unras' (default) or 'cameras'
   const [activeSidebarTab, setActiveSidebarTab] = useState<"unras" | "cameras">("unras");
@@ -93,36 +97,41 @@ export function UnrasPriorityPanel({
   }, [currentOperationalDate]);
 
   const [selectedDate, setSelectedDate] = useState<string>(operationalDate || todayWib);
-  const [dailyOverview, setDailyOverview] = useState<DailyUnrasSituationOverview | null>(null);
-  const [loadingDailyOverview, setLoadingDailyOverview] = useState<boolean>(false);
+  const [localDailyOverview, setLocalDailyOverview] = useState<DailyUnrasSituationOverview | null>(null);
+  const [loadingLocalDailyOverview, setLoadingLocalDailyOverview] = useState<boolean>(false);
   const [panelEvents, setPanelEvents] = useState<ProtestEvent[]>([]);
   const [loadingPanelEvents, setLoadingPanelEvents] = useState<boolean>(false);
+
+  // When controlled by CommandCenter, reuse parent-provided protestEvents and dailyOverview to avoid duplicate API requests
+  const isParentManaged = Boolean(onOperationalDateChange);
+  const dailyOverview = isParentManaged && parentDailyOverview !== undefined ? parentDailyOverview : localDailyOverview;
+  const loadingDailyOverview = isParentManaged ? parentLoadingDailyOverview : loadingLocalDailyOverview;
 
   useEffect(() => {
     if (operationalDate && operationalDate !== selectedDate) {
       setSelectedDate(operationalDate);
     }
-  }, [operationalDate]);
+  }, [operationalDate, selectedDate]);
 
   const fetchDailyOverview = useCallback(async (dateStr: string) => {
-    setLoadingDailyOverview(true);
+    setLoadingLocalDailyOverview(true);
     try {
       const res = await fetch(`/api/protests/daily-situation?date=${encodeURIComponent(dateStr)}`);
       const json = await res.json();
       if (res.ok && json.success) {
-        setDailyOverview(json.data);
+        setLocalDailyOverview(json.data);
       }
     } catch (err) {
       console.error("[UnrasPriorityPanel] Failed to fetch daily situation overview:", err);
     } finally {
-      setLoadingDailyOverview(false);
+      setLoadingLocalDailyOverview(false);
     }
   }, []);
 
   const fetchPanelEvents = useCallback(async (dateStr: string) => {
     setLoadingPanelEvents(true);
     try {
-      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(dateStr)}&is_archived=false&limit=250&sort_by=tanggal&sort_order=desc`);
+      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(dateStr)}&is_archived=false&limit=250&sort_by=tanggal&sort_order=desc&view=summary&include_count=false`);
       const json = await res.json();
       if (res.ok && json.success && Array.isArray(json.data)) {
         setPanelEvents(json.data);
@@ -135,13 +144,14 @@ export function UnrasPriorityPanel({
   }, []);
 
   useEffect(() => {
+    if (isParentManaged) return;
     fetchDailyOverview(selectedDate);
     fetchPanelEvents(selectedDate);
-  }, [selectedDate, fetchDailyOverview, fetchPanelEvents]);
+  }, [isParentManaged, selectedDate, fetchDailyOverview, fetchPanelEvents]);
 
-  // Immediately re-fetch incident cards and situation overview when an operator links/unlinks a CCTV camera or updates an incident
+  // Immediately re-fetch incident cards and situation overview when standalone (parent handles its own listeners when managed)
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isParentManaged) return;
     const handleProtestUpdated = () => {
       fetchDailyOverview(selectedDate);
       fetchPanelEvents(selectedDate);
@@ -152,7 +162,7 @@ export function UnrasPriorityPanel({
       window.removeEventListener("scc-protest-updated", handleProtestUpdated);
       window.removeEventListener("scc-protest-saved", handleProtestUpdated);
     };
-  }, [selectedDate, fetchDailyOverview, fetchPanelEvents]);
+  }, [isParentManaged, selectedDate, fetchDailyOverview, fetchPanelEvents]);
 
   const handleDateChange = useCallback((newDate: string) => {
     setSelectedDate(newDate);
@@ -421,9 +431,12 @@ export function UnrasPriorityPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    fetchDailyOverview(selectedDate);
-                    fetchPanelEvents(selectedDate);
-                    onOperationalDateChange?.(selectedDate);
+                    if (onOperationalDateChange) {
+                      onOperationalDateChange(selectedDate);
+                    } else {
+                      fetchDailyOverview(selectedDate);
+                      fetchPanelEvents(selectedDate);
+                    }
                   }}
                   className="p-1 rounded-lg text-[#98A4B8] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
                   title="Muat Ulang Situasi"

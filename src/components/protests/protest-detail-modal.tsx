@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   X,
@@ -104,6 +104,8 @@ export function ProtestDetailModal({
     attempts: number;
     max_attempts: number;
     last_error?: string | null;
+    accepted_at?: string | null;
+    callback_received_at?: string | null;
     processed_at?: string | null;
     last_outbound_synced_at?: string | null;
     job_id?: string | null;
@@ -252,7 +254,11 @@ export function ProtestDetailModal({
     };
   }, [isOpen, protestId, onClose]);
 
-  const fetchSyncStatus = async (id: string) => {
+  const syncPollInFlightRef = useRef(false);
+
+  const fetchSyncStatus = useCallback(async (id: string) => {
+    if (syncPollInFlightRef.current) return null;
+    syncPollInFlightRef.current = true;
     try {
       const res = await fetch(`/api/protests/${id}/sync-status`, { cache: "no-store" });
       const json = await res.json();
@@ -264,11 +270,14 @@ export function ProtestDetailModal({
             prev ? { ...prev, status_sumber: json.data.status_sumber } : prev
           );
         }
-        return json.data.status;
+        return json.data.status as OutboundSyncInfo["status"];
       }
-    } catch {}
+    } catch {
+    } finally {
+      syncPollInFlightRef.current = false;
+    }
     return null;
-  };
+  }, []);
 
   const handleRetrySync = async () => {
     if (!protestId) return;
@@ -304,23 +313,47 @@ export function ProtestDetailModal({
     }
   };
 
+  // Initial load on modal open or record change (one-shot fetch, no unconditional interval)
   useEffect(() => {
     if (isOpen && protestId) {
       setActiveTab("ringkasan");
       setSaveError(null);
+      syncPollInFlightRef.current = false;
       fetchDetail(protestId);
       fetchSyncStatus(protestId);
-
-      const interval = setInterval(async () => {
-        const s = await fetchSyncStatus(protestId);
-        if (s === "success" || s === "failed") {
-          clearInterval(interval);
-        }
-      }, 3500);
-
-      return () => clearInterval(interval);
     }
-  }, [isOpen, protestId]);
+  }, [isOpen, protestId, fetchSyncStatus]);
+
+  // Poll sync-status ONLY while a job is genuinely pending or processing, and pause when tab is hidden
+  const currentSyncStatus = syncInfo?.status;
+  useEffect(() => {
+    if (!isOpen || !protestId) return;
+    if (currentSyncStatus !== "pending" && currentSyncStatus !== "processing") return;
+
+    const pollIfVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void fetchSyncStatus(protestId);
+    };
+
+    const interval = setInterval(pollIfVisible, 3500);
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void fetchSyncStatus(protestId);
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
+  }, [isOpen, protestId, currentSyncStatus, fetchSyncStatus]);
 
   const floatingToastPortal =
     mounted && typeof document !== "undefined" && saveToast
@@ -892,7 +925,7 @@ export function ProtestDetailModal({
                           )}
                           {syncInfo?.status === "processing" && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                              <RefreshCw className="w-3 h-3 animate-spin" /> Sedang menyinkronkan Excel
+                              <RefreshCw className="w-3 h-3 animate-spin" /> {syncInfo.accepted_at ? "Diproses Power Automate" : "Sedang menyinkronkan Excel"}
                             </span>
                           )}
                           {syncInfo?.status === "success" && (

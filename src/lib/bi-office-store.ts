@@ -122,7 +122,11 @@ class BIOfficeDataStore {
   private memoryOffices = new Map<string, BIOffice>();
 
   constructor() {
-    this.init();
+    // Lazy SQLite initialization: do not open pantau-nusantara.sqlite during module evaluation
+  }
+
+  public isDbInitialized(): boolean {
+    return this.dbInitialized;
   }
 
   private init() {

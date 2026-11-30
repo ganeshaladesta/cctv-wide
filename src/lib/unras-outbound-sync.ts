@@ -117,7 +117,7 @@ export function sanitizeOutboundPayload(payload: OutboundSyncPayload): OutboundS
 
 export interface OutboundSyncResult {
   success: boolean;
-  status: "success" | "skipped" | "failed" | "not_found" | "conflict";
+  status: "success" | "accepted" | "skipped" | "failed" | "not_found" | "conflict";
   http_status?: number;
   error?: string;
   duration_ms: number;

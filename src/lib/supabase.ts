@@ -6,11 +6,25 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 let adminClient: SupabaseClient | null = null;
+let adminClientKey: string | null = null;
+let supabaseDisabledForTest = false;
+
+/**
+ * Test-only isolation switch: prevents any Supabase client creation or fallback.
+ */
+export function setSupabaseDisabledForTest(disabled: boolean): void {
+  supabaseDisabledForTest = disabled;
+  if (disabled) {
+    adminClient = null;
+    adminClientKey = null;
+  }
+}
 
 /**
  * Checks whether Supabase environment variables are configured.
  */
 export function isSupabaseConfigured(): boolean {
+  if (supabaseDisabledForTest) return false;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
   return Boolean(
@@ -32,12 +46,13 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
     return null;
   }
 
-  if (adminClient) {
-    return adminClient;
-  }
-
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL)!.trim();
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY)!.trim();
+  const cacheKey = `${url}::${key}`;
+
+  if (adminClient && adminClientKey === cacheKey) {
+    return adminClient;
+  }
 
   adminClient = createClient(url, key, {
     auth: {
@@ -45,6 +60,7 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
       autoRefreshToken: false
     }
   });
+  adminClientKey = cacheKey;
 
   return adminClient;
 }

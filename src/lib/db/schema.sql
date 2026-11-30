@@ -193,6 +193,9 @@ CREATE INDEX IF NOT EXISTS idx_protests_status ON protests(status);
 CREATE INDEX IF NOT EXISTS idx_protests_status_sumber ON protests(status_sumber);
 CREATE INDEX IF NOT EXISTS idx_protests_urgency ON protests(urgency);
 CREATE INDEX IF NOT EXISTS idx_protests_deleted ON protests(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_protests_deleted_tanggal ON protests(deleted_at, tanggal);
+CREATE INDEX IF NOT EXISTS idx_protests_deleted_archived_status ON protests(deleted_at, is_archived, status);
+CREATE INDEX IF NOT EXISTS idx_protests_deleted_status_sumber ON protests(deleted_at, status_sumber);
 CREATE INDEX IF NOT EXISTS idx_protests_coords ON protests(validated_lat, validated_lng);
 
 CREATE TABLE IF NOT EXISTS protest_operator_reports (
@@ -239,6 +242,7 @@ CREATE TABLE IF NOT EXISTS protest_camera_links (
     UNIQUE (protest_id, camera_id)
 );
 CREATE INDEX IF NOT EXISTS idx_protest_cameras_protest ON protest_camera_links(protest_id);
+CREATE INDEX IF NOT EXISTS idx_protest_cameras_protest_distance ON protest_camera_links(protest_id, distance_meters);
 
 CREATE TABLE IF NOT EXISTS protest_attachments (
     id TEXT PRIMARY KEY,

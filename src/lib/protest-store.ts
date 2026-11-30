@@ -50,6 +50,8 @@ import {
   isSupabaseConfigured,
   queryProtestsFromSupabase,
   getProtestByIdFromSupabase,
+  getProtestSyncMetadataFromSupabase,
+  ProtestSyncMetadata,
   createProtestInSupabase,
   updateProtestInSupabase,
   updateStatusInSupabase,
@@ -313,20 +315,50 @@ class ProtestDataStore {
   private memorySyncLogs: ProtestSyncLog[] = [];
   private memoryIdentityRegistry = new Map<string, IdentityRegistryEntry>();
   private memoryReviewQueue = new Map<string, ReviewQueueItem>();
+  private customDbPath: string | null = null;
 
   constructor() {
-    this.init();
+    // Lazy SQLite initialization: do not open pantau-nusantara.sqlite during module evaluation
+  }
+
+  public isDbInitialized(): boolean {
+    return this.dbInitialized;
+  }
+
+  /**
+   * Test-only isolation: redirects SQLite to a temporary file before lazy init().
+   */
+  public setTestDatabasePath(dbPath: string): void {
+    if (this.dbInitialized) {
+      if (this.customDbPath === dbPath) return;
+      throw new Error("Cannot switch SQLite database path after ProtestDataStore has been initialized.");
+    }
+    this.customDbPath = dbPath;
+  }
+
+  public getDatabasePathForTest(): string {
+    return this.customDbPath || path.join(process.cwd(), "data", "pantau-nusantara.sqlite");
+  }
+
+  public closeForTest(): void {
+    if (this.db) {
+      try {
+        this.db.close();
+      } catch {}
+      this.db = null;
+      this.dbInitialized = false;
+    }
   }
 
   private init() {
     if (this.dbInitialized) return;
-    const dataDir = path.join(process.cwd(), "data");
-    const dbPath = path.join(dataDir, "pantau-nusantara.sqlite");
+    const dbPath = this.customDbPath || path.join(process.cwd(), "data", "pantau-nusantara.sqlite");
+    const dbDir = path.dirname(dbPath);
     const schemaPath = path.join(process.cwd(), "src", "lib", "db", "schema.sql");
 
     try {
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
+      if (!fs.existsSync(dbDir)) {
+        fs.mkdirSync(dbDir, { recursive: true });
       }
 
       this.db = new DatabaseSync(dbPath);
@@ -560,13 +592,26 @@ class ProtestDataStore {
             started_at TEXT,
             processed_at TEXT,
             next_retry_at TEXT,
-            locked_at TEXT
+            locked_at TEXT,
+            accepted_at TEXT,
+            callback_received_at TEXT,
+            callback_result TEXT
           );
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_status ON unras_outbound_jobs(status);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_protest_id ON unras_outbound_jobs(protest_id);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_kode_unras ON unras_outbound_jobs(kode_unras);
           CREATE INDEX IF NOT EXISTS idx_unras_outbound_jobs_created_at ON unras_outbound_jobs(created_at);
         `);
+        const jobCols = (this.db.prepare("PRAGMA table_info(unras_outbound_jobs)").all() as Array<{ name: string }>).map((c) => c.name);
+        if (!jobCols.includes("accepted_at")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN accepted_at TEXT;");
+        }
+        if (!jobCols.includes("callback_received_at")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN callback_received_at TEXT;");
+        }
+        if (!jobCols.includes("callback_result")) {
+          this.db.exec("ALTER TABLE unras_outbound_jobs ADD COLUMN callback_result TEXT;");
+        }
       } catch (errMigration013) {
         console.warn("[ProtestDataStore] Migration 013 init notice:", errMigration013);
       }
@@ -761,6 +806,7 @@ class ProtestDataStore {
     limit: number;
     data: ProtestEvent[];
   } {
+    this.init();
     const page = Math.max(1, Number(filters.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
     const offset = (page - 1) * limit;
@@ -868,14 +914,34 @@ class ProtestDataStore {
 
       const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
-      const countRow = this.db.prepare(`SELECT COUNT(*) as total FROM protests ${whereSql}`).get(...params) as { total: number };
-      const total = countRow ? countRow.total : 0;
+      const includeCount = filters.include_count !== false;
+      const selectCols = filters.view === "summary"
+        ? `id, id_kejadian, kode_unras, tanggal, waktu_mulai, waktu_selesai, event_datetime,
+           lokasi, titik_kumpul, sasaran_aksi, isu_tuntutan, estimasi_massa_source,
+           organisasi_kelompok, korlap_pimpinan, wilayah_hukum, provinsi, kota_kabupaten,
+           keterangan_source, status, status_sumber, urgency, category_id,
+           validated_lat, validated_lng, has_coordinates, actual_crowd_size, situation_summary,
+           is_archived, completed_at, completed_by_id, completed_by_name,
+           suggested_lat, suggested_lng, suggested_address, geocoding_provider,
+           geocoding_confidence, location_validation_status, validated_at, validated_by_id,
+           validated_by_name, created_at, updated_at, deleted_at, last_synced_at,
+           urutan_bulan, tahun, bulan, kategori_kejadian, kp_kpw, regional, kategori_isu,
+           dampak, keterangan_dampak, nama_pelapor, info_awal, tindak_lanjut,
+           progres_asistensi, realisasi, tujuan, jarak_lokasi_unras,
+           last_outbound_synced_at, outbound_sync_status`
+        : "*";
+
+      let total = 0;
+      if (includeCount) {
+        const countRow = this.db.prepare(`SELECT COUNT(*) as total FROM protests ${whereSql}`).get(...params) as { total: number };
+        total = countRow ? countRow.total : 0;
+      }
 
       const orderCol = filters.sort_by === "urgency" ? "CASE urgency WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END" : filters.sort_by === "created_at" ? "created_at" : "tanggal";
       const orderDir = filters.sort_order === "asc" ? "ASC" : "DESC";
 
       const rows = this.db.prepare(`
-        SELECT * FROM protests
+        SELECT ${selectCols} FROM protests
         ${whereSql}
         ORDER BY ${orderCol} ${orderDir}, id DESC
         LIMIT ? OFFSET ?
@@ -884,7 +950,7 @@ class ProtestDataStore {
       const data: ProtestEvent[] = rows.map((r) => this.mapRowToProtest(r));
       this.attachCameraLinksLocal(data);
 
-      return { total, page, limit, data };
+      return { total: includeCount ? total : data.length, page, limit, data };
     }
 
     // Fallback Memory Query
@@ -999,7 +1065,58 @@ class ProtestDataStore {
     return this.getProtestByIdLocal(idOrIdentity);
   }
 
+  /**
+   * Lightweight lookup for /api/protests/[id]/sync-status:
+   * fetches only the 5 sync metadata fields without loading protest_points or cameras.json.
+   */
+  async getProtestSyncMetadataById(idOrIdentity: string): Promise<ProtestSyncMetadata | null> {
+    if (isSupabaseConfigured()) {
+      try {
+        return await getProtestSyncMetadataFromSupabase(idOrIdentity);
+      } catch (err) {
+        console.error("[ProtestDataStore] Supabase getProtestSyncMetadataById failed, falling back to local SQLite:", err);
+      }
+    }
+    return this.getProtestSyncMetadataByIdLocal(idOrIdentity);
+  }
+
+  getProtestSyncMetadataByIdLocal(idOrIdentity: string): ProtestSyncMetadata | null {
+    this.init();
+    if (this.db) {
+      const row = this.db.prepare(`
+        SELECT id, kode_unras, status_sumber, outbound_sync_status, last_outbound_synced_at
+        FROM protests
+        WHERE (id = ? OR id_kejadian = ? OR kode_unras = ?) AND deleted_at IS NULL
+        LIMIT 1
+      `).get(idOrIdentity, idOrIdentity, idOrIdentity) as Record<string, unknown> | undefined;
+
+      if (!row) return null;
+      return {
+        id: String(row.id),
+        kode_unras: row.kode_unras ? String(row.kode_unras) : null,
+        status_sumber: (row.status_sumber as SourceStatusCategory) || null,
+        outbound_sync_status: (row.outbound_sync_status as ProtestSyncMetadata["outbound_sync_status"]) || "none",
+        last_outbound_synced_at: row.last_outbound_synced_at ? String(row.last_outbound_synced_at) : null
+      };
+    }
+
+    const item = Array.from(this.memoryEvents.values()).find(
+      (e) =>
+        (e.id === idOrIdentity || e.id_kejadian === idOrIdentity || e.kode_unras === idOrIdentity) &&
+        !e.deleted_at
+    );
+    if (!item) return null;
+    return {
+      id: item.id,
+      kode_unras: item.kode_unras || null,
+      status_sumber: (item.status_sumber as SourceStatusCategory) || null,
+      outbound_sync_status: (item.outbound_sync_status as ProtestSyncMetadata["outbound_sync_status"]) || "none",
+      last_outbound_synced_at: item.last_outbound_synced_at || null
+    };
+  }
+
   getProtestByIdLocal(idOrIdentity: string): ProtestEvent | null {
+    this.init();
     if (this.db) {
       const row = this.db.prepare(`
         SELECT * FROM protests
@@ -1067,6 +1184,7 @@ class ProtestDataStore {
     },
     user?: UserProfile
   ): ProtestEvent {
+    this.init();
     const id = input.id || crypto.randomUUID();
     const now = new Date().toISOString();
     const hasCoords = input.validated_lat != null && input.validated_lng != null;
@@ -1291,6 +1409,7 @@ class ProtestDataStore {
     updates: Partial<ProtestEvent>,
     user?: UserProfile
   ): ProtestEvent | null {
+    this.init();
     const existing = this.getProtestByIdLocal(id);
     if (!existing) return null;
 
@@ -1550,6 +1669,7 @@ class ProtestDataStore {
   }
 
   softDeleteProtest(id: string, user?: UserProfile): boolean {
+    this.init();
     const now = new Date().toISOString();
     if (this.db) {
       const res = this.db.prepare("UPDATE protests SET deleted_at = ?, updated_at = ? WHERE id = ?").run(now, now, id);
@@ -1691,6 +1811,7 @@ class ProtestDataStore {
     },
     user: UserProfile
   ): ProtestOperatorReport {
+    this.init();
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const report: ProtestOperatorReport = {
@@ -1759,6 +1880,7 @@ class ProtestDataStore {
   }
 
   getOperatorReportsLocal(protestId: string): ProtestOperatorReport[] {
+    this.init();
     if (this.db) {
       const rows = this.db.prepare(`
         SELECT * FROM protest_operator_reports
@@ -1838,6 +1960,7 @@ class ProtestDataStore {
   }
 
   getStatusHistoryLocal(protestId: string): ProtestStatusHistory[] {
+    this.init();
     if (this.db) {
       const rows = this.db.prepare(`
         SELECT * FROM protest_status_history
@@ -2030,6 +2153,7 @@ class ProtestDataStore {
   }
 
   unlinkCameraLocal(protestId: string, cameraId: string): boolean {
+    this.init();
     if (this.db) {
       const res = this.db.prepare("DELETE FROM protest_camera_links WHERE protest_id = ? AND camera_id = ?").run(protestId, cameraId);
       return res.changes > 0;
@@ -2051,12 +2175,17 @@ class ProtestDataStore {
     return this.getCameraLinksLocal(protestId);
   }
 
-  private resolveLinkRowWithCamera(r: Record<string, unknown>, cctvStore = getDataStore()): ProtestCameraLink | null {
+  private resolveLinkRowWithCamera(
+    r: Record<string, unknown>,
+    getStore: () => ReturnType<typeof getDataStore> = getDataStore
+  ): ProtestCameraLink | null {
     const camId = r.camera_id != null ? String(r.camera_id).trim() : "";
     const protestId = r.protest_id != null ? String(r.protest_id).trim() : "";
     if (!camId || !protestId) return null;
 
-    const cam = cctvStore.getCameraById(camId);
+    const hasStoredName = Boolean(r.camera_name && String(r.camera_name).trim());
+    const hasStoredStream = Boolean(r.camera_stream_url && String(r.camera_stream_url).trim());
+    const cam = hasStoredName && hasStoredStream ? undefined : getStore().getCameraById(camId);
     const camName = r.camera_name ? String(r.camera_name) : cam?.name || camId;
     const streamUrl = r.camera_stream_url ? String(r.camera_stream_url) : cam?.stream_url || undefined;
     const protocol = r.camera_protocol ? String(r.camera_protocol) : cam?.protocol || undefined;
@@ -2107,7 +2236,10 @@ class ProtestDataStore {
    */
   attachCameraLinksLocal(protests: ProtestEvent[]): void {
     if (!protests || protests.length === 0) return;
-    const cctvStore = getDataStore();
+    this.init();
+
+    let cachedStore: ReturnType<typeof getDataStore> | null = null;
+    const getLazyStore = () => (cachedStore ??= getDataStore());
 
     if (this.db) {
       const protestIds = Array.from(new Set(protests.map((p) => p.id).filter(Boolean)));
@@ -2118,11 +2250,18 @@ class ProtestDataStore {
         .prepare(`SELECT * FROM protest_camera_links WHERE protest_id IN (${placeholders}) ORDER BY distance_meters ASC`)
         .all(...protestIds) as Array<Record<string, unknown>>;
 
+      if (rows.length === 0) {
+        for (const p of protests) {
+          p.camera_links = [];
+        }
+        return;
+      }
+
       const linksByProtest = new Map<string, ProtestCameraLink[]>();
       const seenPerProtest = new Map<string, Set<string>>();
 
       for (const r of rows) {
-        const link = this.resolveLinkRowWithCamera(r, cctvStore);
+        const link = this.resolveLinkRowWithCamera(r, getLazyStore);
         if (!link) continue;
 
         let seen = seenPerProtest.get(link.protest_id);
@@ -2150,7 +2289,10 @@ class ProtestDataStore {
   }
 
   getCameraLinksLocal(protestId: string, pointId?: string): ProtestCameraLink[] {
-    const cctvStore = getDataStore();
+    this.init();
+    let cachedStore: ReturnType<typeof getDataStore> | null = null;
+    const getLazyStore = () => (cachedStore ??= getDataStore());
+
     if (this.db) {
       let query = `
         SELECT * FROM protest_camera_links
@@ -2164,11 +2306,13 @@ class ProtestDataStore {
       query += ` ORDER BY distance_meters ASC`;
 
       const rows = this.db.prepare(query).all(...params) as Array<Record<string, unknown>>;
+      if (rows.length === 0) return [];
+
       const seen = new Set<string>();
       const results: ProtestCameraLink[] = [];
 
       for (const r of rows) {
-        const link = this.resolveLinkRowWithCamera(r, cctvStore);
+        const link = this.resolveLinkRowWithCamera(r, getLazyStore);
         if (!link || seen.has(link.camera_id)) continue;
         seen.add(link.camera_id);
         results.push(link);
@@ -2179,11 +2323,13 @@ class ProtestDataStore {
 
     const rawList = this.memoryLinks.get(protestId) || [];
     const filtered = pointId ? rawList.filter((l) => !l.point_id || l.point_id === pointId) : rawList;
+    if (filtered.length === 0) return [];
+
     const seen = new Set<string>();
     const results: ProtestCameraLink[] = [];
 
     for (const l of filtered) {
-      const link = this.resolveLinkRowWithCamera(l as unknown as Record<string, unknown>, cctvStore);
+      const link = this.resolveLinkRowWithCamera(l as unknown as Record<string, unknown>, getLazyStore);
       if (!link || seen.has(link.camera_id)) continue;
       seen.add(link.camera_id);
       results.push(link);
@@ -2639,11 +2785,13 @@ class ProtestDataStore {
         for (const [k, v] of supaMap.entries()) {
           map.set(k, v);
         }
+        return map;
       } catch (err) {
         console.warn("[ProtestDataStore] Supabase getAllIdentityKeys failed, fallback to local:", err);
       }
     }
 
+    this.init();
     if (this.db) {
       try {
         const rows = this.db.prepare("SELECT identity_key, canonical_id FROM unras_identity_registry").all() as Array<{ identity_key: string; canonical_id: string }>;
@@ -2844,15 +2992,39 @@ class ProtestDataStore {
     error_details?: string | null;
     duration_ms?: number | null;
   }): Promise<ProtestSyncLog> {
-    const local = this.createSyncLogLocal(initial);
     if (isSupabaseConfigured()) {
+      const id = initial.id || crypto.randomUUID();
+      const now = initial.started_at || new Date().toISOString();
+      const remoteLog: ProtestSyncLog = {
+        id,
+        started_at: now,
+        completed_at: initial.completed_at || null,
+        period_start: initial.period_start || null,
+        period_end: initial.period_end || null,
+        status: initial.status || "running",
+        triggered_by: initial.triggered_by,
+        triggered_by_user: initial.triggered_by_user || null,
+        source_worksheet: initial.source_worksheet || "NEW UNRAS 2022-2026",
+        records_received: initial.records_received || 0,
+        records_processed: initial.records_processed || 0,
+        records_created: initial.records_created || 0,
+        records_updated: initial.records_updated || 0,
+        records_skipped: initial.records_skipped || 0,
+        records_failed: initial.records_failed || 0,
+        error_details: initial.error_details || null,
+        duration_ms: initial.duration_ms ?? null
+      };
       try {
-        await createSyncLogInSupabase(local);
+        await createSyncLogInSupabase(remoteLog);
       } catch (err) {
         console.error("[ProtestDataStore] Supabase createSyncLog failed:", err);
       }
+      if (this.db) {
+        try { this.createSyncLogLocal({ ...initial, id, started_at: now }); } catch {}
+      }
+      return remoteLog;
     }
-    return local;
+    return this.createSyncLogLocal(initial);
   }
 
   createSyncLogLocal(initial: {
@@ -2874,6 +3046,7 @@ class ProtestDataStore {
     error_details?: string | null;
     duration_ms?: number | null;
   }): ProtestSyncLog {
+    this.init();
     const id = initial.id || crypto.randomUUID();
     const now = initial.started_at || new Date().toISOString();
     const log: ProtestSyncLog = {
@@ -2933,21 +3106,22 @@ class ProtestDataStore {
     id: string,
     updates: Partial<ProtestSyncLog>
   ): Promise<ProtestSyncLog | null> {
-    const local = this.updateSyncLogLocal(id, updates);
     if (isSupabaseConfigured()) {
       try {
         await updateSyncLogInSupabase(id, updates);
       } catch (err) {
         console.error("[ProtestDataStore] Supabase updateSyncLog failed:", err);
       }
+      return this.db ? this.updateSyncLogLocal(id, updates) : null;
     }
-    return local;
+    return this.updateSyncLogLocal(id, updates);
   }
 
   updateSyncLogLocal(
     id: string,
     updates: Partial<ProtestSyncLog>
   ): ProtestSyncLog | null {
+    this.init();
     const now = new Date().toISOString();
     if (this.db) {
       const existing = this.db.prepare("SELECT * FROM protest_sync_logs WHERE id = ?").get(id) as Record<string, unknown> | undefined;
@@ -3030,6 +3204,7 @@ class ProtestDataStore {
   }
 
   getSyncLogsLocal(limit = 20): ProtestSyncLog[] {
+    this.init();
     if (this.db) {
       const rows = this.db.prepare(`
         SELECT * FROM protest_sync_logs
@@ -3074,6 +3249,7 @@ class ProtestDataStore {
   }
 
   getSyncLogByIdLocal(id: string): ProtestSyncLog | null {
+    this.init();
     if (this.db) {
       const r = this.db.prepare("SELECT * FROM protest_sync_logs WHERE id = ?").get(id) as Record<string, unknown> | undefined;
       if (!r) return null;
@@ -3117,6 +3293,7 @@ class ProtestDataStore {
   }
 
   getStatsLocal(): ProtestStats {
+    this.init();
     const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 
     if (this.db) {
@@ -3743,43 +3920,196 @@ class ProtestDataStore {
     const linkedCameraIdsSet = new Set<string>();
     let totalIdentifiedElements = 0;
 
-    for (const p of protests) {
-      if (p.provinsi) affectedProvincesSet.add(p.provinsi);
-      if (p.regional) affectedRegionsSet.add(p.regional);
+    if (protests.length > 0) {
+      const protestIds = Array.from(new Set(protests.map((p) => p.id).filter(Boolean)));
+      const pointsByProtest = new Map<string, ProtestPoint[]>();
+      const elementsByPoint = new Map<string, ProtestElement[]>();
+      const obsByPoint = new Map<string, ProtestCrowdObservation[]>();
 
-      // Fetch points for this protest
-      let points = await this.getPointsByProtestId(p.id);
-      if (points.length === 0) {
-        // Fallback synthesis from legacy event
-        points = this.synthesizePointsForLegacyEvent(p);
+      if (this.db && protestIds.length > 0) {
+        const pPlaceholders = protestIds.map(() => "?").join(", ");
+        const pointRows = this.db
+          .prepare(`SELECT * FROM protest_points WHERE protest_id IN (${pPlaceholders}) ORDER BY created_at ASC`)
+          .all(...protestIds) as Array<Record<string, unknown>>;
+
+        const pointIds: string[] = [];
+        for (const r of pointRows) {
+          const pt: ProtestPoint = {
+            id: String(r.id),
+            protest_id: String(r.protest_id),
+            point_name: String(r.point_name),
+            location_address: r.location_address ? String(r.location_address) : null,
+            provinsi: r.provinsi ? String(r.provinsi) : null,
+            kota_kabupaten: r.kota_kabupaten ? String(r.kota_kabupaten) : null,
+            regional: r.regional ? String(r.regional) : null,
+            latitude: r.latitude != null ? Number(r.latitude) : null,
+            longitude: r.longitude != null ? Number(r.longitude) : null,
+            status: (r.status as ProtestStatus) || "scheduled",
+            urgency: (r.urgency as ProtestUrgency) || "medium",
+            notes: r.notes ? String(r.notes) : null,
+            created_at: String(r.created_at),
+            updated_at: String(r.updated_at)
+          };
+          pointIds.push(pt.id);
+          const list = pointsByProtest.get(pt.protest_id) || [];
+          list.push(pt);
+          pointsByProtest.set(pt.protest_id, list);
+        }
+
+        if (pointIds.length > 0) {
+          const ptPlaceholders = pointIds.map(() => "?").join(", ");
+          const elemRows = this.db
+            .prepare(`SELECT * FROM protest_elements WHERE point_id IN (${ptPlaceholders}) ORDER BY created_at ASC`)
+            .all(...pointIds) as Array<Record<string, unknown>>;
+
+          for (const r of elemRows) {
+            const el: ProtestElement = {
+              id: String(r.id),
+              point_id: String(r.point_id),
+              protest_id: String(r.protest_id),
+              name: String(r.name),
+              leader_name: r.leader_name ? String(r.leader_name) : null,
+              demand_summary: r.demand_summary ? String(r.demand_summary) : null,
+              status: (r.status as any) || "active",
+              created_at: String(r.created_at),
+              updated_at: String(r.updated_at)
+            };
+            const list = elementsByPoint.get(el.point_id) || [];
+            list.push(el);
+            elementsByPoint.set(el.point_id, list);
+          }
+
+          const obsRows = this.db
+            .prepare(`SELECT * FROM protest_crowd_observations WHERE point_id IN (${ptPlaceholders}) ORDER BY observation_timestamp DESC`)
+            .all(...pointIds) as Array<Record<string, unknown>>;
+
+          for (const r of obsRows) {
+            const obs: ProtestCrowdObservation = {
+              id: String(r.id),
+              point_id: String(r.point_id),
+              element_id: r.element_id ? String(r.element_id) : null,
+              element_name: String(r.element_name),
+              crowd_estimate: Number(r.crowd_estimate || 0),
+              observation_timestamp: String(r.observation_timestamp),
+              observer_source: r.observer_source ? String(r.observer_source) : null,
+              verification_status: (r.verification_status as any) || "unverified",
+              notes: r.notes ? String(r.notes) : null,
+              created_at: String(r.created_at)
+            };
+            const list = obsByPoint.get(obs.point_id) || [];
+            list.push(obs);
+            obsByPoint.set(obs.point_id, list);
+          }
+        }
+      } else {
+        const protestIdSet = new Set(protestIds);
+        for (const pt of this.memoryPoints.values()) {
+          if (protestIdSet.has(pt.protest_id)) {
+            const list = pointsByProtest.get(pt.protest_id) || [];
+            list.push({ ...pt });
+            pointsByProtest.set(pt.protest_id, list);
+          }
+        }
+        for (const el of this.memoryElements.values()) {
+          const list = elementsByPoint.get(el.point_id) || [];
+          list.push({ ...el });
+          elementsByPoint.set(el.point_id, list);
+        }
+        for (const obs of this.memoryObservations.values()) {
+          const list = obsByPoint.get(obs.point_id) || [];
+          list.push({ ...obs });
+          obsByPoint.set(obs.point_id, list);
+        }
+        for (const [ptId, list] of obsByPoint.entries()) {
+          list.sort((a, b) => b.observation_timestamp.localeCompare(a.observation_timestamp));
+          obsByPoint.set(ptId, list);
+        }
       }
 
-      // Link cameras and attach parent metadata
-      const allParentCameraLinks = this.getCameraLinksLocal(p.id);
-      for (const link of allParentCameraLinks) {
-        linkedCameraIdsSet.add(link.camera_id);
-      }
+      // Single batch query for all protest camera links (respects lazy getDataStore)
+      this.attachCameraLinksLocal(protests);
 
-      for (const pt of points) {
-        pt.parent_title = p.isu_tuntutan;
-        pt.parent_kode_unras = p.kode_unras;
-        pt.parent_id_kejadian = p.id_kejadian;
-        pt.parent_tanggal = p.tanggal;
+      for (const p of protests) {
+        if (p.provinsi) affectedProvincesSet.add(p.provinsi);
+        if (p.regional) affectedRegionsSet.add(p.regional);
 
-        if (points.length === 1) {
-          pt.linked_cameras = allParentCameraLinks;
-          pt.linked_camera_count = allParentCameraLinks.length;
+        let points = pointsByProtest.get(p.id) || [];
+        if (points.length === 0) {
+          points = this.synthesizePointsForLegacyEvent(p);
         } else {
-          const ptLinks = allParentCameraLinks.filter((l) => l.point_id === pt.id);
-          pt.linked_cameras = ptLinks;
-          pt.linked_camera_count = ptLinks.length;
+          for (const pt of points) {
+            const elements = elementsByPoint.get(pt.id) || [];
+            const observations = obsByPoint.get(pt.id) || [];
+
+            let totalPointCrowd = 0;
+            let totalPointDelta = 0;
+            const hasAnyObservations = observations.length > 0;
+
+            for (const el of elements) {
+              const elObs = observations
+                .filter((o) => o.element_id === el.id || o.element_name.toLowerCase() === el.name.toLowerCase())
+                .sort((a, b) => b.observation_timestamp.localeCompare(a.observation_timestamp));
+
+              el.observations = elObs;
+              if (elObs.length > 0) {
+                el.latest_crowd = elObs[0].crowd_estimate;
+                el.previous_crowd = elObs.length > 1 ? elObs[1].crowd_estimate : undefined;
+                el.crowd_delta = el.previous_crowd !== undefined ? el.latest_crowd - el.previous_crowd : 0;
+                el.verification_status = elObs[0].verification_status;
+                el.last_observed_at = elObs[0].observation_timestamp;
+
+                totalPointCrowd += el.latest_crowd;
+                totalPointDelta += el.crowd_delta;
+              } else {
+                el.latest_crowd = 0;
+                el.crowd_delta = 0;
+                el.verification_status = "unverified";
+              }
+            }
+
+            pt.elements = elements;
+            pt.current_crowd_total = totalPointCrowd;
+            pt.crowd_change_delta = totalPointDelta;
+            pt.crowd_trend = !hasAnyObservations
+              ? "none"
+              : totalPointDelta > 0
+              ? "up"
+              : totalPointDelta < 0
+              ? "down"
+              : "stable";
+
+            if (observations.length > 0) {
+              pt.last_observation_at = observations[0].observation_timestamp;
+            }
+          }
         }
 
-        if (pt.elements) {
-          totalIdentifiedElements += pt.elements.length;
+        const allParentCameraLinks = p.camera_links || [];
+        for (const link of allParentCameraLinks) {
+          linkedCameraIdsSet.add(link.camera_id);
         }
 
-        allPoints.push(pt);
+        for (const pt of points) {
+          pt.parent_title = p.isu_tuntutan;
+          pt.parent_kode_unras = p.kode_unras;
+          pt.parent_id_kejadian = p.id_kejadian;
+          pt.parent_tanggal = p.tanggal;
+
+          if (points.length === 1) {
+            pt.linked_cameras = allParentCameraLinks;
+            pt.linked_camera_count = allParentCameraLinks.length;
+          } else {
+            const ptLinks = allParentCameraLinks.filter((l) => l.point_id === pt.id);
+            pt.linked_cameras = ptLinks;
+            pt.linked_camera_count = ptLinks.length;
+          }
+
+          if (pt.elements) {
+            totalIdentifiedElements += pt.elements.length;
+          }
+
+          allPoints.push(pt);
+        }
       }
     }
 
@@ -3928,6 +4258,7 @@ class ProtestDataStore {
   // ============================================================================
 
   enqueueOutboundJobLocal(job: UnrasOutboundJob): UnrasOutboundJob {
+    this.init();
     if (this.db) {
       const stmt = this.db.prepare(`
         INSERT INTO unras_outbound_jobs (
@@ -3959,6 +4290,7 @@ class ProtestDataStore {
   }
 
   claimOutboundJobLocal(workerId = "worker-local"): UnrasOutboundJob | null {
+    this.init();
     if (!this.db) return null;
     const now = new Date().toISOString();
     const staleLockThreshold = new Date(Date.now() - 5 * 60 * 1000).toISOString();
@@ -4011,6 +4343,7 @@ class ProtestDataStore {
   }
 
   updateOutboundJobLocal(id: string, updates: Partial<UnrasOutboundJob>): void {
+    this.init();
     if (!this.db) return;
     const fields: string[] = [];
     const values: any[] = [];
@@ -4021,6 +4354,9 @@ class ProtestDataStore {
     if (updates.processed_at !== undefined) { fields.push("processed_at = ?"); values.push(updates.processed_at ?? null); }
     if (updates.next_retry_at !== undefined) { fields.push("next_retry_at = ?"); values.push(updates.next_retry_at ?? null); }
     if (updates.locked_at !== undefined) { fields.push("locked_at = ?"); values.push(updates.locked_at ?? null); }
+    if (updates.accepted_at !== undefined) { fields.push("accepted_at = ?"); values.push(updates.accepted_at ?? null); }
+    if (updates.callback_received_at !== undefined) { fields.push("callback_received_at = ?"); values.push(updates.callback_received_at ?? null); }
+    if (updates.callback_result !== undefined) { fields.push("callback_result = ?"); values.push(updates.callback_result ?? null); }
     fields.push("updated_at = ?");
     values.push(new Date().toISOString());
 
@@ -4029,12 +4365,14 @@ class ProtestDataStore {
   }
 
   clearOutboundJobsLocal(): void {
+    this.init();
     if (this.db) {
       this.db.exec("DELETE FROM unras_outbound_jobs;");
     }
   }
 
   getLatestOutboundJobByProtestIdLocal(protestId: string): UnrasOutboundJob | null {
+    this.init();
     if (!this.db) return null;
     const row = this.db.prepare(`
       SELECT * FROM unras_outbound_jobs
@@ -4060,11 +4398,15 @@ class ProtestDataStore {
       started_at: row.started_at,
       processed_at: row.processed_at,
       next_retry_at: row.next_retry_at,
-      locked_at: row.locked_at
+      locked_at: row.locked_at,
+      accepted_at: row.accepted_at || null,
+      callback_received_at: row.callback_received_at || null,
+      callback_result: row.callback_result || null
     };
   }
 
   getOutboundJobByIdLocal(jobId: string): UnrasOutboundJob | null {
+    this.init();
     if (!this.db) return null;
     const row = this.db.prepare(`
       SELECT * FROM unras_outbound_jobs
@@ -4089,24 +4431,84 @@ class ProtestDataStore {
       started_at: row.started_at,
       processed_at: row.processed_at,
       next_retry_at: row.next_retry_at,
-      locked_at: row.locked_at
+      locked_at: row.locked_at,
+      accepted_at: row.accepted_at || null,
+      callback_received_at: row.callback_received_at || null,
+      callback_result: row.callback_result || null
     };
   }
 
   resetStaleOutboundJobLocksLocal(timeoutMs = 5 * 60 * 1000): number {
+    this.init();
     if (!this.db) return 0;
+    const now = new Date().toISOString();
     const threshold = new Date(Date.now() - timeoutMs).toISOString();
-    const result = this.db.prepare(`
+    // 1. Jobs that crashed before 202 acceptance can safely be reset to pending
+    const resetResult = this.db.prepare(`
       UPDATE unras_outbound_jobs
       SET status = 'pending',
           locked_at = NULL,
           updated_at = ?
-      WHERE status = 'processing' AND locked_at < ?
-    `).run(new Date().toISOString(), threshold);
-    return Number(result.changes || 0);
+      WHERE status = 'processing' AND locked_at < ? AND accepted_at IS NULL AND callback_received_at IS NULL
+    `).run(now, threshold);
+    // 2. Jobs that received 202 Accepted but timed out waiting for callback MUST NOT auto-retry (ambiguous Excel state)
+    const timedOutResult = this.db.prepare(`
+      UPDATE unras_outbound_jobs
+      SET status = 'failed',
+          locked_at = NULL,
+          next_retry_at = NULL,
+          processed_at = ?,
+          last_error = COALESCE(last_error, 'Power Automate menerima job (HTTP 202) namun callback konfirmasi tidak diterima dalam batas waktu (callback timeout). Gunakan Retry manual jika Excel belum terbarui.'),
+          updated_at = ?
+      WHERE status = 'processing' AND locked_at < ? AND accepted_at IS NOT NULL AND callback_received_at IS NULL
+    `).run(now, now, threshold);
+    return Number(resetResult.changes || 0) + Number(timedOutResult.changes || 0);
+  }
+
+  /**
+   * Atomically finalizes an in-flight ('processing') outbound job on callback arrival.
+   * Returns true ONLY if this call transitioned the job from status='processing' AND callback_received_at IS NULL.
+   */
+  finalizeOutboundJobCallbackLocal(
+    id: string,
+    updates: {
+      status: "success" | "failed";
+      last_error: string | null;
+      processed_at: string;
+      callback_received_at: string;
+      callback_result: string;
+      next_retry_at?: string | null;
+    }
+  ): boolean {
+    this.init();
+    if (!this.db) return false;
+    const now = new Date().toISOString();
+    const result = this.db.prepare(`
+      UPDATE unras_outbound_jobs
+      SET status = ?,
+          last_error = ?,
+          processed_at = ?,
+          callback_received_at = ?,
+          callback_result = ?,
+          locked_at = NULL,
+          next_retry_at = ?,
+          updated_at = ?
+      WHERE id = ? AND status = 'processing' AND callback_received_at IS NULL
+    `).run(
+      updates.status,
+      updates.last_error,
+      updates.processed_at,
+      updates.callback_received_at,
+      updates.callback_result,
+      updates.next_retry_at ?? null,
+      now,
+      id
+    );
+    return Number(result.changes || 0) === 1;
   }
 
   hasRecoverablePendingJobsLocal(graceWindowMs = 8000): boolean {
+    this.init();
     if (!this.db) return false;
     const now = new Date().toISOString();
     const createdBefore = new Date(Date.now() - graceWindowMs).toISOString();

@@ -196,6 +196,7 @@ export default function CommandCenter({
   // 2. selectedOperationalDate: User-selected operational date for UNRAS filtering (persists through auto-refresh)
   const [selectedOperationalDateWib, setSelectedOperationalDateWib] = useState<string>(getTodayWib);
   const [dailyOverview, setDailyOverview] = useState<DailyUnrasSituationOverview | null>(null);
+  const [loadingDailyOverview, setLoadingDailyOverview] = useState<boolean>(false);
   const [protestEvents, setProtestEvents] = useState<ProtestEvent[]>([]);
   const [protestStats, setProtestStats] = useState<ProtestStats | null>(null);
   const [focusProtestEvent, setFocusProtestEvent] = useState<ProtestEvent | null>(null);
@@ -286,8 +287,15 @@ export default function CommandCenter({
     return () => controller.abort();
   }, []);
 
+  // In-flight guards to prevent overlapping duplicate UNRAS requests across intervals, date changes, and custom events
+  const protestStatsInFlightRef = useRef(false);
+  const protestEventsInFlightDateRef = useRef<string | null>(null);
+  const dailyOverviewInFlightDateRef = useRef<string | null>(null);
+
   // Fetch overall UNRAS statistics
   const fetchProtestStats = useCallback(async () => {
+    if (protestStatsInFlightRef.current) return;
+    protestStatsInFlightRef.current = true;
     try {
       const res = await fetch("/api/protests/stats", { cache: "no-store" });
       const j = await res.json();
@@ -296,26 +304,37 @@ export default function CommandCenter({
       }
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat statistik unras:", err);
+    } finally {
+      protestStatsInFlightRef.current = false;
     }
   }, []);
 
   // Fetch verified and active Unjuk Rasa events strictly for selected operational date (Asia/Jakarta)
   const fetchProtestEvents = useCallback(async (targetDate?: string) => {
     const activeDate = targetDate || selectedOperationalDateWib;
+    if (protestEventsInFlightDateRef.current === activeDate) return;
+    protestEventsInFlightDateRef.current = activeDate;
     try {
-      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(activeDate)}&is_archived=false&limit=500&sort_by=tanggal&sort_order=desc`);
+      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(activeDate)}&is_archived=false&limit=500&sort_by=tanggal&sort_order=desc&view=summary&include_count=false`);
       const j = await res.json();
       if (j.success && Array.isArray(j.data)) {
         setProtestEvents(j.data);
       }
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat event unjuk rasa harian:", err);
+    } finally {
+      if (protestEventsInFlightDateRef.current === activeDate) {
+        protestEventsInFlightDateRef.current = null;
+      }
     }
   }, [selectedOperationalDateWib]);
 
   // Fetch daily situation overview for selected operational date
   const fetchDailyOverview = useCallback(async (targetDate?: string) => {
     const activeDate = targetDate || selectedOperationalDateWib;
+    if (dailyOverviewInFlightDateRef.current === activeDate) return;
+    dailyOverviewInFlightDateRef.current = activeDate;
+    setLoadingDailyOverview(true);
     try {
       const res = await fetch(`/api/protests/daily-situation?date=${encodeURIComponent(activeDate)}`);
       const j = await res.json();
@@ -324,17 +343,25 @@ export default function CommandCenter({
       }
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat daily situation overview:", err);
+    } finally {
+      setLoadingDailyOverview(false);
+      if (dailyOverviewInFlightDateRef.current === activeDate) {
+        dailyOverviewInFlightDateRef.current = null;
+      }
     }
   }, [selectedOperationalDateWib]);
 
   // Synchronized operational date handler across National Map, Priority Panel, and KPI strip
   const handleOperationalDateChange = useCallback(
     (newDate: string) => {
-      setSelectedOperationalDateWib(newDate);
-      fetchProtestEvents(newDate);
-      fetchDailyOverview(newDate);
+      if (newDate === selectedOperationalDateWib) {
+        fetchProtestEvents(newDate);
+        fetchDailyOverview(newDate);
+      } else {
+        setSelectedOperationalDateWib(newDate);
+      }
     },
-    [fetchProtestEvents, fetchDailyOverview]
+    [selectedOperationalDateWib, fetchProtestEvents, fetchDailyOverview]
   );
 
   // Listen to global unjuk rasa update events for immediate reactive map layer & KPI refresh
@@ -358,6 +385,7 @@ export default function CommandCenter({
   // Midnight Rollover Watcher (Asia/Jakarta): tracks live calendar day change at 00:00 WIB without resetting historical dates
   useEffect(() => {
     const checkRollover = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       const currentWib = getTodayWib();
       if (currentWib !== currentOperationalDateWib) {
         console.info(`[CommandCenter] Asia/Jakarta midnight rollover: ${currentOperationalDateWib} -> ${currentWib}`);
@@ -367,26 +395,35 @@ export default function CommandCenter({
         // Only advance selected date if user was viewing live 'today' (not an intentional historical date selection)
         if (wasTrackingCurrentDate) {
           setSelectedOperationalDateWib(currentWib);
-          fetchProtestEvents(currentWib);
-          fetchDailyOverview(currentWib);
+        } else {
+          fetchProtestStats();
         }
-        fetchProtestStats();
       }
     };
 
     const interval = setInterval(checkRollover, 30000);
-    return () => clearInterval(interval);
-  }, [currentOperationalDateWib, selectedOperationalDateWib, fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", checkRollover);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", checkRollover);
+      }
+    };
+  }, [currentOperationalDateWib, selectedOperationalDateWib, fetchProtestStats]);
 
-  // Periodic background telemetry refresh (every 60s) for live operational awareness
+  // Periodic background telemetry refresh (every 60s) for live operational awareness, paused when tab is hidden
   useEffect(() => {
-    const telemetryInterval = setInterval(() => {
+    const refreshIfVisible = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         fetchProtestEvents();
         fetchDailyOverview();
         fetchProtestStats();
       }
-    }, 60000);
+    };
+
+    const telemetryInterval = setInterval(refreshIfVisible, 60000);
     return () => clearInterval(telemetryInterval);
   }, [fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
 
@@ -1071,6 +1108,8 @@ export default function CommandCenter({
               <div className="lg:col-span-4 min-w-0">
                 <UnrasPriorityPanel
                   protestEvents={protestEvents}
+                  dailyOverview={dailyOverview}
+                  loadingDailyOverview={loadingDailyOverview}
                   operationalDate={selectedOperationalDateWib}
                   currentOperationalDate={currentOperationalDateWib}
                   onOperationalDateChange={handleOperationalDateChange}

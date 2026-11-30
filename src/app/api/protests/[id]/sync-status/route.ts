@@ -44,7 +44,7 @@ function scheduleBackgroundWorkerRecovery(task: () => Promise<any>) {
 export async function GET(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const protest = await protestStore.getProtestById(id);
+    const protest = await protestStore.getProtestSyncMetadataById(id);
 
     if (!protest) {
       return NextResponse.json(
@@ -105,6 +105,8 @@ export async function GET(request: NextRequest, { params }: Params) {
         last_error: safeError,
         created_at: job?.created_at || null,
         started_at: job?.started_at || null,
+        accepted_at: job?.accepted_at || null,
+        callback_received_at: job?.callback_received_at || null,
         processed_at: job?.processed_at || null,
         next_retry_at: job?.next_retry_at || null,
         last_outbound_synced_at: protest.last_outbound_synced_at || null,
@@ -128,7 +130,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const protest = await protestStore.getProtestById(id);
+    const protest = await protestStore.getProtestSyncMetadataById(id);
 
     if (!protest) {
       return NextResponse.json(
