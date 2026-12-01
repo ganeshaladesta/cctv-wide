@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { geocodingService } from "@/lib/geocoding/geocoding-service";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthenticatedUser(req);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("q") || "";
     const city = searchParams.get("city") || undefined;

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { resolveCurrentUser } from '@/lib/auth-roles';
+import { authErrorResponse, requireAuthenticatedUser } from '@/lib/auth-roles';
 import { protestStore } from '@/lib/protest-store';
 import { executeManualSyncTrigger } from '@/lib/unras-manual-trigger';
 import { recoverPendingOutboundJobs } from '@/lib/unras-outbound-queue';
@@ -15,6 +15,10 @@ export const maxDuration = 60;
  */
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
+
     const { searchParams } = new URL(request.url);
     const executionId = searchParams.get('execution_id');
 
@@ -26,7 +30,6 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const user = resolveCurrentUser(request);
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 10;
     const logs = await protestStore.getSyncLogs(limit);
     const stats = await protestStore.getStats();

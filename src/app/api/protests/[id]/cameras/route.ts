@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canLinkCCTV } from '@/lib/auth-roles';
+import { authErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/auth-roles';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,6 +15,9 @@ interface Params {
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { id } = await params;
     const protest = await protestStore.getProtestById(id);
     if (!protest) {
@@ -61,13 +64,9 @@ export async function GET(request: NextRequest, { params }: Params) {
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canLinkCCTV(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat menautkan kamera CCTV.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const protest = await protestStore.getProtestById(id);
@@ -124,13 +123,9 @@ export async function POST(request: NextRequest, { params }: Params) {
  */
 export async function DELETE(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canLinkCCTV(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat menghapus tautan kamera CCTV.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const protest = await protestStore.getProtestById(id);

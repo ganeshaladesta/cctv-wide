@@ -787,7 +787,7 @@ export default function CommandCenter({
           `/api/protests/${unrasMonitoringContext.id}/cameras?camera_id=${encodeURIComponent(cameraId)}`,
           {
             method: "DELETE",
-            headers: { "x-scc-user-role": "operator" }
+            credentials: "same-origin"
           }
         );
         if (res.ok) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canEditProtest } from '@/lib/auth-roles';
+import { authErrorResponse, requireRole } from '@/lib/auth-roles';
 import { enqueueOutboundSync } from '@/lib/unras-outbound-queue';
 
 export const dynamic = 'force-dynamic';
@@ -118,13 +118,9 @@ function buildEditorialContent(
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canEditProtest(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat membuat teks editorial.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const protest = await protestStore.getProtestById(id);

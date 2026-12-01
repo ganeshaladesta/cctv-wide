@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { resolveCurrentUser, canTriggerManualSync } from "@/lib/auth-roles";
+import { requireRole, type AuthResolverDeps } from "@/lib/auth-roles";
 import { protestStore } from "@/lib/protest-store";
 
 // Rate limiting cooldown tracker (in-memory, 5s between clicks)
@@ -30,50 +30,23 @@ export interface ManualTriggerResult {
  */
 export async function executeManualSyncTrigger(
   request: NextRequest | Request,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; authDeps?: AuthResolverDeps }
 ): Promise<NextResponse<ManualTriggerResult>> {
   try {
-    // 1. Authenticate user: Check Authorization Bearer or internal role header
-    const roleHeader = request.headers.get("x-scc-user-role");
-    const authHeader = request.headers.get("authorization");
-
-    if (!roleHeader && !authHeader) {
+    // 1. Verify server-side Supabase Auth session and authoritative role (Admin or Operator)
+    const auth = await requireRole(["admin", "operator"], request, options?.authDeps);
+    if (!auth.ok) {
       return NextResponse.json(
         {
           success: false,
           status: "failed",
-          error: "Otentikasi diperlukan: Header otorisasi tidak ditemukan.",
-          code: "UNAUTHENTICATED"
+          error: auth.error,
+          code: auth.reason.toUpperCase()
         },
-        { status: 401 }
+        { status: auth.status }
       );
     }
-
-    if (roleHeader === "anonymous" || roleHeader === "unauthenticated") {
-      return NextResponse.json(
-        {
-          success: false,
-          status: "failed",
-          error: "Otentikasi diperlukan: Peran pengguna tidak valid.",
-          code: "UNAUTHENTICATED"
-        },
-        { status: 401 }
-      );
-    }
-
-    // 2. Enforce RBAC: Strictly restricted to Admin role
-    const user = resolveCurrentUser(request);
-    if (!canTriggerManualSync(user)) {
-      return NextResponse.json(
-        {
-          success: false,
-          status: "failed",
-          error: "Akses ditolak: Hanya Administrator Komando yang berhak menjalankan sinkronisasi manual.",
-          code: "FORBIDDEN"
-        },
-        { status: 403 }
-      );
-    }
+    const user = auth.user;
 
     // 3. Read and validate environment variables exclusively on the server
     const triggerUrl = process.env.POWER_AUTOMATE_TRIGGER_URL?.trim();

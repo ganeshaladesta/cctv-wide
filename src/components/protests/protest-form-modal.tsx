@@ -448,9 +448,9 @@ export function ProtestFormModal({
       const res = await fetch("/api/protests", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-scc-user-role": currentUser?.role || "operator"
+          "Content-Type": "application/json"
         },
+        credentials: "same-origin",
         body: JSON.stringify(payload)
       });
 

@@ -1,6 +1,7 @@
 import { lookup } from "dns/promises";
 import { isIP } from "net";
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { getDataStore } from "@/lib/data-store";
 import {
   isBinaryVideoUrl,
@@ -412,6 +413,9 @@ function rewriteM3u8Manifest(text: string, baseUrl: URL): string {
 }
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) return authErrorResponse(auth);
+
   const sp = req.nextUrl.searchParams;
   const upstreamPath = sp.get("upstream");
   const directUrl = sp.get("url");

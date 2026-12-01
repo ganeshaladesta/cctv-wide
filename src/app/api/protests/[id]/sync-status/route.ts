@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser, requireRole } from "@/lib/auth-roles";
 import {
   getLatestOutboundJobByProtestId,
   recoverPendingOutboundJobs,
@@ -43,6 +44,9 @@ function scheduleBackgroundWorkerRecovery(task: () => Promise<any>) {
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { id } = await params;
     const protest = await protestStore.getProtestSyncMetadataById(id);
 
@@ -129,6 +133,9 @@ export async function GET(request: NextRequest, { params }: Params) {
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
+    const auth = await requireRole(["admin", "operator"], request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { id } = await params;
     const protest = await protestStore.getProtestSyncMetadataById(id);
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { executeManualSyncTrigger } from "@/lib/unras-manual-trigger";
 
 export const dynamic = "force-dynamic";
@@ -8,11 +9,6 @@ export const revalidate = 0;
  * POST /api/integrations/unras/manual-trigger
  * Initiates manual synchronization between SCC Eagle Eyes and Power Automate flow
  * UNRAS_EXCEL_TO_SCC_MANUAL.
- *
- * Requirements:
- * - Restricted to Administrator role
- * - Dispatches request_id, requested_by, source, trigger_secret to Power Automate HTTP trigger
- * - Returns HTTP 202 with status: 'accepted'
  */
 export async function POST(request: NextRequest) {
   return executeManualSyncTrigger(request);
@@ -22,7 +18,10 @@ export async function POST(request: NextRequest) {
  * GET /api/integrations/unras/manual-trigger
  * Informative endpoint explaining the manual trigger usage
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireAuthenticatedUser(request);
+  if (!auth.ok) return authErrorResponse(auth);
+
   return NextResponse.json(
     {
       success: true,

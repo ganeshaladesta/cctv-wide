@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { getDataStore } from "@/lib/data-store";
 import { PROVIDER_REGISTRY } from "@/lib/providers";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) return authErrorResponse(auth);
+
   const sp = req.nextUrl.searchParams;
   const province = sp.get("province_id") || sp.get("province") || undefined;
   const city = sp.get("city_id") || sp.get("city") || undefined;

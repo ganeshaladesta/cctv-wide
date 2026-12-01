@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Map as MapIcon,
@@ -15,7 +15,8 @@ import {
   ChevronRight,
   Heart,
   Radio,
-  ArrowUpRight
+  ArrowUpRight,
+  LogOut
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/branding";
 import { useFavorites, usePrefersReducedMotion } from "@/lib/hooks";
@@ -293,9 +294,26 @@ export function ResponsiveHeader({
   rightActions
 }: ResponsiveHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const { favorites } = useFavorites();
   const pathname = usePathname();
+  const router = useRouter();
   const prefersReducedMotion = usePrefersReducedMotion();
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin"
+      });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+      setLoggingOut(false);
+    }
+  }
 
   const tabNavItems: Array<{
     tab: DashboardTab;
@@ -469,11 +487,20 @@ export function ResponsiveHeader({
                     </Link>
                   ))}
                 </div>
-                {rightActions && (
-                  <div className="flex items-center gap-1.5 pl-1">
-                    {rightActions}
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5 pl-1">
+                  {rightActions}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    title="Keluar dari Sesi"
+                    data-testid="header-logout-button"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+                  </button>
+                </div>
               </div>
             )}
 

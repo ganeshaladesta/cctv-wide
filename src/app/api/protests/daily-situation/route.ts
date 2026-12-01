@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { protestStore } from "@/lib/protest-store";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ export const revalidate = 0;
  */
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { searchParams } = new URL(request.url);
     let dateStr = searchParams.get("date");
 

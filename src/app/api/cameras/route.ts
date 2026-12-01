@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { getDataStore } from "@/lib/data-store";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) return authErrorResponse(auth);
+
   const sp = req.nextUrl.searchParams;
   const q = sp.get("q") || undefined;
   const province = sp.get("province") || undefined;

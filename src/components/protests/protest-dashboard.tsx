@@ -154,9 +154,9 @@ export function ProtestDashboard({
       const res = await fetch("/api/integrations/unras/manual-trigger", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-scc-user-role": "admin"
+          "Content-Type": "application/json"
         },
+        credentials: "same-origin",
         body: JSON.stringify({})
       });
       const json = await res.json();
@@ -472,9 +472,9 @@ export function ProtestDashboard({
       const res = await fetch(`/api/protests/${event.id}`, {
         method: "PATCH",
         headers: {
-          "Content-Type": "application/json",
-          "x-scc-user-role": "operator"
+          "Content-Type": "application/json"
         },
+        credentials: "same-origin",
         body: JSON.stringify({
           validated_lat: event.suggested_lat,
           validated_lng: event.suggested_lng,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canUpdateStatus } from '@/lib/auth-roles';
+import { authErrorResponse, requireRole } from '@/lib/auth-roles';
 import { ProtestStatus } from '@/lib/types/protests';
 import { enqueueOutboundSync } from '@/lib/unras-outbound-queue';
 
@@ -17,13 +17,9 @@ interface Params {
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canUpdateStatus(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat mengubah status unjuk rasa.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const existing = await protestStore.getProtestById(id);

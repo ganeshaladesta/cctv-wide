@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canCreateProtest } from '@/lib/auth-roles';
+import { authErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/auth-roles';
 import { ProtestFilterParams, ProtestStatus, ProtestUrgency } from '@/lib/types/protests';
 import { masterDataService } from '@/lib/master-data-service';
 
@@ -13,6 +13,9 @@ export const revalidate = 0;
  */
 export async function GET(request: NextRequest) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { searchParams } = new URL(request.url);
 
     const filters: ProtestFilterParams = {
@@ -65,13 +68,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canCreateProtest(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat mendaftarkan aksi unjuk rasa baru.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const body = await request.json();
 

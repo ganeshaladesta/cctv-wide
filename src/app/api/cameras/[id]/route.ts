@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authErrorResponse, requireAuthenticatedUser } from "@/lib/auth-roles";
 import { getDataStore } from "@/lib/data-store";
 import { CameraStatus } from "@/lib/types";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuthenticatedUser(req);
+  if (!auth.ok) return authErrorResponse(auth);
   const { id } = await context.params;
   const decodedId = decodeURIComponent(id);
   const store = getDataStore();

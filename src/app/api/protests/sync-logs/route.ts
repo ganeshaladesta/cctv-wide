@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canViewSyncLogs } from '@/lib/auth-roles';
+import { authErrorResponse, requireAuthenticatedUser } from '@/lib/auth-roles';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -11,13 +11,8 @@ export const revalidate = 0;
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canViewSyncLogs(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
 
     const { searchParams } = new URL(request.url);
     const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!, 10) : 25;

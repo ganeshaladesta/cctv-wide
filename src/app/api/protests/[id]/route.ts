@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { protestStore } from '@/lib/protest-store';
-import { resolveCurrentUser, canEditProtest, canDeleteProtest } from '@/lib/auth-roles';
+import { authErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/auth-roles';
 import { masterDataService } from '@/lib/master-data-service';
 import { enqueueOutboundSync } from '@/lib/unras-outbound-queue';
 
@@ -17,6 +17,9 @@ interface Params {
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
+    const auth = await requireAuthenticatedUser(request);
+    if (!auth.ok) return authErrorResponse(auth);
+
     const { id } = await params;
     const protest = await protestStore.getProtestById(id);
 
@@ -66,13 +69,9 @@ export async function GET(request: NextRequest, { params }: Params) {
  */
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canEditProtest(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin atau Operator yang dapat memperbarui data.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin', 'operator'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const existing = await protestStore.getProtestById(id);
@@ -200,13 +199,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
  */
 export async function DELETE(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canDeleteProtest(user)) {
-      return NextResponse.json(
-        { success: false, error: 'Akses ditolak: Hanya Admin yang dapat menghapus unjuk rasa.' },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(['admin'], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { id } = await params;
     const existing = await protestStore.getProtestById(id);

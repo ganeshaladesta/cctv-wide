@@ -438,7 +438,8 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}/reports`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           content: reportContent.trim(),
           report_type: reportType,
@@ -467,7 +468,8 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}/status`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           to_status: toStatus,
           reason: effectiveReason
@@ -493,7 +495,8 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}/cameras`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ camera_id: cameraId })
       });
       const json = await res.json();
@@ -511,7 +514,7 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}/cameras?camera_id=${encodeURIComponent(cameraId)}`, {
         method: "DELETE",
-        headers: { "x-scc-user-role": "operator" }
+        credentials: "same-origin"
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal mencabut tautan.");
@@ -541,7 +544,8 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}/editorial`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" }
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin"
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal generate editorial.");
@@ -567,7 +571,8 @@ export function ProtestDetailModal({
 
       const res = await fetch(`/api/protests/${protestId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify(payload)
       });
       const json = await res.json();
@@ -591,7 +596,8 @@ export function ProtestDetailModal({
     try {
       const res = await fetch(`/api/protests/${protestId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-scc-user-role": "operator" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           situation_summary: summaryText,
           actual_crowd_size: actualCrowd ? parseInt(actualCrowd, 10) : null,

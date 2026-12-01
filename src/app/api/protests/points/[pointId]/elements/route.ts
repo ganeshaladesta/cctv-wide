@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { protestStore } from "@/lib/protest-store";
-import { resolveCurrentUser, canEditProtest } from "@/lib/auth-roles";
+import { authErrorResponse, requireRole } from "@/lib/auth-roles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -15,13 +15,9 @@ interface Params {
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
-    const user = resolveCurrentUser(request);
-    if (!canEditProtest(user)) {
-      return NextResponse.json(
-        { success: false, error: "Akses ditolak: Hanya Admin atau Operator yang dapat menambah elemen massa." },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(["admin", "operator"], request);
+    if (!auth.ok) return authErrorResponse(auth);
+    const user = auth.user;
 
     const { pointId } = await params;
     const point = await protestStore.getPointById(pointId);

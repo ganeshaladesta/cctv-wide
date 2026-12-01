@@ -1,0 +1,807 @@
+import crypto from "node:crypto";
+
+export const MAX_ANALYTICS_CSV_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_ANALYTICS_CSV_ROWS = 50_000;
+
+export type CsvEncoding = "utf-8" | "utf-8-bom" | "windows-1252";
+export type CsvDelimiter = "," | ";";
+export type AnalyticsDatasetType = "alliance" | "issue";
+
+export const EXPECTED_ALLIANCE_HEADERS = [
+  "ID UNRAS",
+  "KATEGORI ALIANSI",
+  "ISU YANG DIANGKAT",
+  "Tuntutan",
+  "Jumlah Massa",
+  "lokasi_unras_v2",
+  "Tahun",
+  "Urutan Bulan",
+  "Bulan",
+  "Kategori Kejadian",
+  "KP/KPw",
+  "Regional",
+  "Provinsi",
+  "Lokasi",
+  "Tanggal Kejadian",
+  "Realisasi",
+  "Tujuan"
+] as const;
+
+export const EXPECTED_ISSUE_HEADERS = [
+  "ID DETAIL ISU",
+  "ID UNRAS",
+  "Urutan Tuntutan",
+  "Butir Tuntutan",
+  "Kategori Isu",
+  "Urutan Bulan",
+  "Bulan",
+  "Tahun",
+  "KP/KPw",
+  "Regional",
+  "Provinsi",
+  "Lokasi",
+  "Tanggal Kejadian",
+  "Realisasi",
+  "Tujuan",
+  "Kategori Aliansi"
+] as const;
+
+export interface DecodedCsvText {
+  text: string;
+  encoding: CsvEncoding;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export interface ParsedCsvTable {
+  headers: string[];
+  delimiter: CsvDelimiter;
+  rows: Array<{
+    rowNumber: number;
+    rawRow: Record<string, string>;
+  }>;
+}
+
+export interface StagedAllianceRecord {
+  row_number: number;
+  id_unras: string;
+  kategori_aliansi: string | null;
+  isu_yang_diangkat: string | null;
+  tuntutan: string | null;
+  jumlah_massa: number | null;
+  lokasi_unras_v2: string | null;
+  tahun: number | null;
+  urutan_bulan: number | null;
+  bulan: string | null;
+  kategori_kejadian: string | null;
+  kp_kpw: string | null;
+  regional: string | null;
+  provinsi: string | null;
+  lokasi: string | null;
+  tanggal_kejadian: string | null;
+  tanggal_raw: string | null;
+  realisasi: string | null;
+  tujuan: string | null;
+  raw_row: Record<string, string>;
+}
+
+export interface StagedIssueRecord {
+  row_number: number;
+  id_detail_isu: string | null;
+  id_unras: string;
+  urutan_tuntutan: number | null;
+  butir_tuntutan: string | null;
+  kategori_isu: string | null;
+  urutan_bulan: number | null;
+  bulan: string | null;
+  tahun: number | null;
+  kp_kpw: string | null;
+  regional: string | null;
+  provinsi: string | null;
+  lokasi: string | null;
+  tanggal_kejadian: string | null;
+  tanggal_raw: string | null;
+  realisasi: string | null;
+  tujuan: string | null;
+  kategori_aliansi: string | null;
+  raw_row: Record<string, string>;
+}
+
+export interface ValidationIssueItem {
+  severity: "error" | "warning";
+  dataset: AnalyticsDatasetType | "cross";
+  code: string;
+  message: string;
+  row_number?: number;
+  value?: string;
+}
+
+export interface DatasetValidationSummary {
+  file_name: string;
+  file_size_bytes: number;
+  file_sha256: string;
+  encoding_detected: CsvEncoding;
+  delimiter_detected: CsvDelimiter;
+  headers: string[];
+  missing_expected_headers: string[];
+  row_count: number;
+  unique_id_unras_count: number;
+  empty_id_unras_rows: number[];
+  duplicate_id_unras: Array<{ id_unras: string; count: number }>;
+  duplicate_detail_ids: Array<{ id_detail_isu: string; count: number }>;
+  invalid_dates: Array<{ row_number: number; raw_value: string }>;
+  invalid_categories: Array<{ row_number: number; field: string; raw_value: string }>;
+  invalid_numbers: Array<{ row_number: number; field: string; raw_value: string }>;
+}
+
+export interface AnalyticsPairValidationResult {
+  valid: boolean;
+  blocking_errors: ValidationIssueItem[];
+  warnings: ValidationIssueItem[];
+  alliance_summary: DatasetValidationSummary;
+  issue_summary: DatasetValidationSummary;
+  relationship: {
+    distinct_alliance_ids: number;
+    distinct_issue_ids: number;
+    matched_ids: number;
+    unmatched_in_issue: string[];
+    unmatched_in_alliance: string[];
+    multi_alliance_event_ids: Array<{ id_unras: string; count: number }>;
+    multi_issue_event_ids: Array<{ id_unras: string; count: number }>;
+  };
+  alliance_records: StagedAllianceRecord[];
+  issue_records: StagedIssueRecord[];
+}
+
+/**
+ * Decodes raw CSV bytes supporting UTF-8 BOM, UTF-8, and Windows-1252 fallback.
+ */
+export function decodeCsvBuffer(input: Uint8Array | Buffer): DecodedCsvText {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+
+  // UTF-8 BOM: EF BB BF
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    const stripped = bytes.subarray(3);
+    const text = new TextDecoder("utf-8").decode(stripped);
+    return { text, encoding: "utf-8-bom", sha256, sizeBytes: bytes.byteLength };
+  }
+
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { text, encoding: "utf-8", sha256, sizeBytes: bytes.byteLength };
+  } catch {
+    const text = new TextDecoder("windows-1252").decode(bytes);
+    return { text, encoding: "windows-1252", sha256, sizeBytes: bytes.byteLength };
+  }
+}
+
+/**
+ * Detects comma vs semicolon delimiter from the first unquoted header line.
+ */
+export function detectCsvDelimiter(text: string): CsvDelimiter {
+  let inQuotes = false;
+  let commas = 0;
+  let semicolons = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (inQuotes && text[i + 1] === '"') {
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+      continue;
+    }
+    if (!inQuotes && (ch === "\n" || ch === "\r")) {
+      break;
+    }
+    if (!inQuotes) {
+      if (ch === ",") commas++;
+      else if (ch === ";") semicolons++;
+    }
+  }
+
+  return semicolons > commas ? ";" : ",";
+}
+
+/**
+ * RFC 4180 multiline-aware CSV parser preserving all original column headers and values.
+ */
+export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): ParsedCsvTable {
+  const cleanText = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  const delimiter = forcedDelimiter || detectCsvDelimiter(cleanText);
+
+  const matrix: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleanText[i + 1] === '"') {
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        currentField += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      currentRow.push(currentField);
+      currentField = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && cleanText[i + 1] === "\n") {
+        i++;
+      }
+      currentRow.push(currentField);
+      if (currentRow.some((cell) => cell.trim() !== "")) {
+        matrix.push(currentRow);
+      }
+      currentRow = [];
+      currentField = "";
+    } else {
+      currentField += ch;
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField);
+    if (currentRow.some((cell) => cell.trim() !== "")) {
+      matrix.push(currentRow);
+    }
+  }
+
+  if (matrix.length === 0) {
+    return { headers: [], delimiter, rows: [] };
+  }
+
+  const headers = matrix[0].map((h) => h.trim());
+  const rows: ParsedCsvTable["rows"] = [];
+
+  for (let r = 1; r < matrix.length; r++) {
+    const vals = matrix[r];
+    const rawRow: Record<string, string> = {};
+    for (let c = 0; c < headers.length; c++) {
+      const colName = headers[c] || `COL_${c + 1}`;
+      rawRow[colName] = vals[c] ?? "";
+    }
+    // Preserve extra trailing columns if a row has more cells than header
+    for (let c = headers.length; c < vals.length; c++) {
+      rawRow[`EXTRA_COL_${c + 1}`] = vals[c] ?? "";
+    }
+    rows.push({ rowNumber: r, rawRow });
+  }
+
+  return { headers, delimiter, rows };
+}
+
+function normalizeHeaderKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function getColumnValue(rawRow: Record<string, string>, ...candidates: string[]): string {
+  const normalizedCandidates = candidates.map(normalizeHeaderKey);
+  for (const [k, v] of Object.entries(rawRow)) {
+    if (normalizedCandidates.includes(normalizeHeaderKey(k))) {
+      return v;
+    }
+  }
+  return "";
+}
+
+function trimOrNull(val: string): string | null {
+  const t = val.trim();
+  return t === "" ? null : t;
+}
+
+/**
+ * Validates and normalizes calendar dates (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, YYYY/MM/DD)
+ * without UTC timezone shift or silent calendar rollover (e.g. rejects 2026-02-31).
+ */
+export function parseAnalyticsCalendarDate(raw: string): { date: string | null; valid: boolean } {
+  const s = raw.trim();
+  if (!s) return { date: null, valid: true };
+
+  let year: number;
+  let month: number;
+  let day: number;
+
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/);
+  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s.*)?$/);
+
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else if (dmyMatch) {
+    day = Number(dmyMatch[1]);
+    month = Number(dmyMatch[2]);
+    year = Number(dmyMatch[3]);
+  } else {
+    return { date: null, valid: false };
+  }
+
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return { date: null, valid: false };
+  }
+
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return { date: null, valid: false };
+  }
+
+  const yyyy = String(year).padStart(4, "0");
+  const mm = String(month).padStart(2, "0");
+  const dd = String(day).padStart(2, "0");
+  return { date: `${yyyy}-${mm}-${dd}`, valid: true };
+}
+
+function parseOptionalInt(raw: string): { value: number | null; valid: boolean } {
+  const s = raw.trim();
+  if (!s) return { value: null, valid: true };
+  const cleaned = s.replace(/\./g, "").replace(/,/g, "");
+  if (!/^-?\d+$/.test(cleaned)) {
+    return { value: null, valid: false };
+  }
+  const num = Number(cleaned);
+  if (!Number.isSafeInteger(num)) return { value: null, valid: false };
+  return { value: num, valid: true };
+}
+
+function findMissingHeaders(actualHeaders: string[], expected: readonly string[]): string[] {
+  const actualSet = new Set(actualHeaders.map(normalizeHeaderKey));
+  return expected.filter((h) => !actualSet.has(normalizeHeaderKey(h)));
+}
+
+/**
+ * Parses and validates both aliansi.csv and isu.csv together, preserving every source row
+ * and distinguishing blocking errors from non-blocking warnings.
+ */
+export function validateAnalyticsCsvPair(params: {
+  allianceFileName: string;
+  allianceBuffer: Uint8Array | Buffer;
+  issueFileName: string;
+  issueBuffer: Uint8Array | Buffer;
+}): AnalyticsPairValidationResult {
+  const blockingErrors: ValidationIssueItem[] = [];
+  const warnings: ValidationIssueItem[] = [];
+
+  const aDecoded = decodeCsvBuffer(params.allianceBuffer);
+  const iDecoded = decodeCsvBuffer(params.issueBuffer);
+
+  if (aDecoded.sizeBytes === 0) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "EMPTY_FILE",
+      message: `File '${params.allianceFileName}' kosong.`
+    });
+  } else if (aDecoded.sizeBytes > MAX_ANALYTICS_CSV_BYTES) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "FILE_TOO_LARGE",
+      message: `File '${params.allianceFileName}' melebihi batas ${MAX_ANALYTICS_CSV_BYTES} bytes.`
+    });
+  }
+
+  if (iDecoded.sizeBytes === 0) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "EMPTY_FILE",
+      message: `File '${params.issueFileName}' kosong.`
+    });
+  } else if (iDecoded.sizeBytes > MAX_ANALYTICS_CSV_BYTES) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "FILE_TOO_LARGE",
+      message: `File '${params.issueFileName}' melebihi batas ${MAX_ANALYTICS_CSV_BYTES} bytes.`
+    });
+  }
+
+  const aParsed = aDecoded.sizeBytes > 0 ? parseRfc4180Csv(aDecoded.text) : { headers: [], delimiter: "," as CsvDelimiter, rows: [] };
+  const iParsed = iDecoded.sizeBytes > 0 ? parseRfc4180Csv(iDecoded.text) : { headers: [], delimiter: "," as CsvDelimiter, rows: [] };
+
+  if (aParsed.rows.length > MAX_ANALYTICS_CSV_ROWS) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "TOO_MANY_ROWS",
+      message: `Jumlah baris aliansi (${aParsed.rows.length}) melebihi batas ${MAX_ANALYTICS_CSV_ROWS}.`
+    });
+  }
+  if (iParsed.rows.length > MAX_ANALYTICS_CSV_ROWS) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "TOO_MANY_ROWS",
+      message: `Jumlah baris isu (${iParsed.rows.length}) melebihi batas ${MAX_ANALYTICS_CSV_ROWS}.`
+    });
+  }
+
+  const aHasIdUnras = aParsed.headers.some((h) => normalizeHeaderKey(h) === "id unras");
+  const iHasIdUnras = iParsed.headers.some((h) => normalizeHeaderKey(h) === "id unras");
+
+  if (aDecoded.sizeBytes > 0 && !aHasIdUnras) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "MISSING_REQUIRED_HEADER",
+      message: "Header wajib 'ID UNRAS' tidak ditemukan di aliansi.csv."
+    });
+  }
+  if (iDecoded.sizeBytes > 0 && !iHasIdUnras) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "MISSING_REQUIRED_HEADER",
+      message: "Header wajib 'ID UNRAS' tidak ditemukan di isu.csv."
+    });
+  }
+
+  if (aDecoded.sizeBytes > 0 && aParsed.rows.length === 0) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "NO_DATA_ROWS",
+      message: "File aliansi.csv tidak memiliki baris data."
+    });
+  }
+  if (iDecoded.sizeBytes > 0 && iParsed.rows.length === 0) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "NO_DATA_ROWS",
+      message: "File isu.csv tidak memiliki baris data."
+    });
+  }
+
+  const aMissingHeaders = findMissingHeaders(aParsed.headers, EXPECTED_ALLIANCE_HEADERS);
+  const iMissingHeaders = findMissingHeaders(iParsed.headers, EXPECTED_ISSUE_HEADERS);
+
+  if (aMissingHeaders.length > 0 && aHasIdUnras) {
+    warnings.push({
+      severity: "warning",
+      dataset: "alliance",
+      code: "MISSING_EXPECTED_HEADERS",
+      message: `Kolom opsional aliansi.csv tidak ditemukan: ${aMissingHeaders.join(", ")}`
+    });
+  }
+  if (iMissingHeaders.length > 0 && iHasIdUnras) {
+    warnings.push({
+      severity: "warning",
+      dataset: "issue",
+      code: "MISSING_EXPECTED_HEADERS",
+      message: `Kolom opsional isu.csv tidak ditemukan: ${iMissingHeaders.join(", ")}`
+    });
+  }
+
+  // Parse Alliance rows
+  const allianceRecords: StagedAllianceRecord[] = [];
+  const aIdCounts = new Map<string, number>();
+  const aEmptyIdRows: number[] = [];
+  const aInvalidDates: Array<{ row_number: number; raw_value: string }> = [];
+  const aInvalidCategories: Array<{ row_number: number; field: string; raw_value: string }> = [];
+  const aInvalidNumbers: Array<{ row_number: number; field: string; raw_value: string }> = [];
+
+  for (const { rowNumber, rawRow } of aParsed.rows) {
+    const idUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    if (!idUnras) {
+      aEmptyIdRows.push(rowNumber);
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "EMPTY_ID_UNRAS",
+        row_number: rowNumber,
+        message: `Baris ${rowNumber} aliansi.csv memiliki ID UNRAS kosong.`
+      });
+    } else {
+      aIdCounts.set(idUnras, (aIdCounts.get(idUnras) || 0) + 1);
+    }
+
+    const rawDate = getColumnValue(rawRow, "Tanggal Kejadian");
+    const parsedDate = parseAnalyticsCalendarDate(rawDate);
+    if (!parsedDate.valid) {
+      aInvalidDates.push({ row_number: rowNumber, raw_value: rawDate });
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "INVALID_DATE",
+        row_number: rowNumber,
+        value: rawDate,
+        message: `Tanggal Kejadian tidak valid pada baris ${rowNumber} aliansi.csv: '${rawDate}'`
+      });
+    }
+
+    const kategoriAliansi = trimOrNull(getColumnValue(rawRow, "KATEGORI ALIANSI"));
+    if (!kategoriAliansi) {
+      aInvalidCategories.push({ row_number: rowNumber, field: "KATEGORI ALIANSI", raw_value: "" });
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "EMPTY_CATEGORY",
+        row_number: rowNumber,
+        value: "KATEGORI ALIANSI",
+        message: `KATEGORI ALIANSI kosong pada baris ${rowNumber} aliansi.csv.`
+      });
+    }
+
+    const rawMassa = getColumnValue(rawRow, "Jumlah Massa");
+    const massa = parseOptionalInt(rawMassa);
+    if (!massa.valid || (massa.value !== null && massa.value < 0)) {
+      aInvalidNumbers.push({ row_number: rowNumber, field: "Jumlah Massa", raw_value: rawMassa });
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "INVALID_NUMBER",
+        row_number: rowNumber,
+        value: rawMassa,
+        message: `Jumlah Massa tidak valid pada baris ${rowNumber} aliansi.csv: '${rawMassa}'`
+      });
+    }
+
+    const rawTahun = getColumnValue(rawRow, "Tahun");
+    const tahun = parseOptionalInt(rawTahun);
+    if (!tahun.valid) {
+      aInvalidNumbers.push({ row_number: rowNumber, field: "Tahun", raw_value: rawTahun });
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "INVALID_NUMBER",
+        row_number: rowNumber,
+        value: rawTahun,
+        message: `Tahun tidak valid pada baris ${rowNumber} aliansi.csv: '${rawTahun}'`
+      });
+    }
+
+    const urutanBulan = parseOptionalInt(getColumnValue(rawRow, "Urutan Bulan"));
+
+    allianceRecords.push({
+      row_number: rowNumber,
+      id_unras: idUnras,
+      kategori_aliansi: kategoriAliansi,
+      isu_yang_diangkat: trimOrNull(getColumnValue(rawRow, "ISU YANG DIANGKAT")),
+      tuntutan: trimOrNull(getColumnValue(rawRow, "Tuntutan")),
+      jumlah_massa: massa.valid && massa.value !== null && massa.value >= 0 ? massa.value : null,
+      lokasi_unras_v2: trimOrNull(getColumnValue(rawRow, "lokasi_unras_v2")),
+      tahun: tahun.valid ? tahun.value : null,
+      urutan_bulan: urutanBulan.valid ? urutanBulan.value : null,
+      bulan: trimOrNull(getColumnValue(rawRow, "Bulan")),
+      kategori_kejadian: trimOrNull(getColumnValue(rawRow, "Kategori Kejadian")),
+      kp_kpw: trimOrNull(getColumnValue(rawRow, "KP/KPw")),
+      regional: trimOrNull(getColumnValue(rawRow, "Regional")),
+      provinsi: trimOrNull(getColumnValue(rawRow, "Provinsi")),
+      lokasi: trimOrNull(getColumnValue(rawRow, "Lokasi")),
+      tanggal_kejadian: parsedDate.date,
+      tanggal_raw: trimOrNull(rawDate),
+      realisasi: trimOrNull(getColumnValue(rawRow, "Realisasi")),
+      tujuan: trimOrNull(getColumnValue(rawRow, "Tujuan")),
+      raw_row: rawRow
+    });
+  }
+
+  // Parse Issue rows
+  const issueRecords: StagedIssueRecord[] = [];
+  const iIdCounts = new Map<string, number>();
+  const iDetailIdCounts = new Map<string, number>();
+  const iEmptyIdRows: number[] = [];
+  const iInvalidDates: Array<{ row_number: number; raw_value: string }> = [];
+  const iInvalidCategories: Array<{ row_number: number; field: string; raw_value: string }> = [];
+  const iInvalidNumbers: Array<{ row_number: number; field: string; raw_value: string }> = [];
+
+  for (const { rowNumber, rawRow } of iParsed.rows) {
+    const idUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    if (!idUnras) {
+      iEmptyIdRows.push(rowNumber);
+      warnings.push({
+        severity: "warning",
+        dataset: "issue",
+        code: "EMPTY_ID_UNRAS",
+        row_number: rowNumber,
+        message: `Baris ${rowNumber} isu.csv memiliki ID UNRAS kosong.`
+      });
+    } else {
+      iIdCounts.set(idUnras, (iIdCounts.get(idUnras) || 0) + 1);
+    }
+
+    const idDetailIsu = trimOrNull(getColumnValue(rawRow, "ID DETAIL ISU"));
+    if (idDetailIsu) {
+      iDetailIdCounts.set(idDetailIsu, (iDetailIdCounts.get(idDetailIsu) || 0) + 1);
+    }
+
+    const rawDate = getColumnValue(rawRow, "Tanggal Kejadian");
+    const parsedDate = parseAnalyticsCalendarDate(rawDate);
+    if (!parsedDate.valid) {
+      iInvalidDates.push({ row_number: rowNumber, raw_value: rawDate });
+      warnings.push({
+        severity: "warning",
+        dataset: "issue",
+        code: "INVALID_DATE",
+        row_number: rowNumber,
+        value: rawDate,
+        message: `Tanggal Kejadian tidak valid pada baris ${rowNumber} isu.csv: '${rawDate}'`
+      });
+    }
+
+    const kategoriIsu = trimOrNull(getColumnValue(rawRow, "Kategori Isu"));
+    if (!kategoriIsu) {
+      iInvalidCategories.push({ row_number: rowNumber, field: "Kategori Isu", raw_value: "" });
+      warnings.push({
+        severity: "warning",
+        dataset: "issue",
+        code: "EMPTY_CATEGORY",
+        row_number: rowNumber,
+        value: "Kategori Isu",
+        message: `Kategori Isu kosong pada baris ${rowNumber} isu.csv.`
+      });
+    }
+
+    const rawTahun = getColumnValue(rawRow, "Tahun");
+    const tahun = parseOptionalInt(rawTahun);
+    if (!tahun.valid) {
+      iInvalidNumbers.push({ row_number: rowNumber, field: "Tahun", raw_value: rawTahun });
+    }
+    const urutanTuntutan = parseOptionalInt(getColumnValue(rawRow, "Urutan Tuntutan"));
+    const urutanBulan = parseOptionalInt(getColumnValue(rawRow, "Urutan Bulan"));
+
+    issueRecords.push({
+      row_number: rowNumber,
+      id_detail_isu: idDetailIsu,
+      id_unras: idUnras,
+      urutan_tuntutan: urutanTuntutan.valid ? urutanTuntutan.value : null,
+      butir_tuntutan: trimOrNull(getColumnValue(rawRow, "Butir Tuntutan")),
+      kategori_isu: kategoriIsu,
+      urutan_bulan: urutanBulan.valid ? urutanBulan.value : null,
+      bulan: trimOrNull(getColumnValue(rawRow, "Bulan")),
+      tahun: tahun.valid ? tahun.value : null,
+      kp_kpw: trimOrNull(getColumnValue(rawRow, "KP/KPw")),
+      regional: trimOrNull(getColumnValue(rawRow, "Regional")),
+      provinsi: trimOrNull(getColumnValue(rawRow, "Provinsi")),
+      lokasi: trimOrNull(getColumnValue(rawRow, "Lokasi")),
+      tanggal_kejadian: parsedDate.date,
+      tanggal_raw: trimOrNull(rawDate),
+      realisasi: trimOrNull(getColumnValue(rawRow, "Realisasi")),
+      tujuan: trimOrNull(getColumnValue(rawRow, "Tujuan")),
+      kategori_aliansi: trimOrNull(getColumnValue(rawRow, "Kategori Aliansi")),
+      raw_row: rawRow
+    });
+  }
+
+  const duplicateAllianceIds = Array.from(aIdCounts.entries())
+    .filter(([, count]) => count > 1)
+    .map(([id_unras, count]) => ({ id_unras, count }));
+
+  const multiIssueEventIds = Array.from(iIdCounts.entries())
+    .filter(([, count]) => count > 1)
+    .map(([id_unras, count]) => ({ id_unras, count }));
+
+  const duplicateDetailIds = Array.from(iDetailIdCounts.entries())
+    .filter(([, count]) => count > 1)
+    .map(([id_detail_isu, count]) => ({ id_detail_isu, count }));
+
+  for (const dup of duplicateAllianceIds) {
+    warnings.push({
+      severity: "warning",
+      dataset: "alliance",
+      code: "MULTIPLE_ALLIANCE_ROWS",
+      value: dup.id_unras,
+      message: `ID UNRAS '${dup.id_unras}' muncul ${dup.count} kali di aliansi.csv (dihitung 1 event unik).`
+    });
+  }
+
+  for (const dup of duplicateDetailIds) {
+    warnings.push({
+      severity: "warning",
+      dataset: "issue",
+      code: "DUPLICATE_ISSUE_DETAIL_ID",
+      value: dup.id_detail_isu,
+      message: `ID DETAIL ISU '${dup.id_detail_isu}' muncul ${dup.count} kali di isu.csv.`
+    });
+  }
+
+  // Relationship validation (both directions, non-blocking warnings)
+  const unmatchedInIssue: string[] = [];
+  const unmatchedInAlliance: string[] = [];
+  let matchedIds = 0;
+
+  for (const id of iIdCounts.keys()) {
+    if (!aIdCounts.has(id)) {
+      unmatchedInIssue.push(id);
+    } else {
+      matchedIds++;
+    }
+  }
+  for (const id of aIdCounts.keys()) {
+    if (!iIdCounts.has(id)) {
+      unmatchedInAlliance.push(id);
+    }
+  }
+
+  if (unmatchedInIssue.length > 0) {
+    warnings.push({
+      severity: "warning",
+      dataset: "cross",
+      code: "UNMATCHED_ISSUE_IDS",
+      value: unmatchedInIssue.slice(0, 10).join(", "),
+      message: `${unmatchedInIssue.length} ID UNRAS di isu.csv tidak memiliki pasangan di aliansi.csv (tetap disimpan).`
+    });
+  }
+  if (unmatchedInAlliance.length > 0) {
+    warnings.push({
+      severity: "warning",
+      dataset: "cross",
+      code: "UNMATCHED_ALLIANCE_IDS",
+      value: unmatchedInAlliance.slice(0, 10).join(", "),
+      message: `${unmatchedInAlliance.length} ID UNRAS di aliansi.csv tidak memiliki detail di isu.csv (tetap disimpan).`
+    });
+  }
+
+  return {
+    valid: blockingErrors.length === 0,
+    blocking_errors: blockingErrors,
+    warnings,
+    alliance_summary: {
+      file_name: params.allianceFileName,
+      file_size_bytes: aDecoded.sizeBytes,
+      file_sha256: aDecoded.sha256,
+      encoding_detected: aDecoded.encoding,
+      delimiter_detected: aParsed.delimiter,
+      headers: aParsed.headers,
+      missing_expected_headers: aMissingHeaders,
+      row_count: allianceRecords.length,
+      unique_id_unras_count: aIdCounts.size,
+      empty_id_unras_rows: aEmptyIdRows,
+      duplicate_id_unras: duplicateAllianceIds,
+      duplicate_detail_ids: [],
+      invalid_dates: aInvalidDates,
+      invalid_categories: aInvalidCategories,
+      invalid_numbers: aInvalidNumbers
+    },
+    issue_summary: {
+      file_name: params.issueFileName,
+      file_size_bytes: iDecoded.sizeBytes,
+      file_sha256: iDecoded.sha256,
+      encoding_detected: iDecoded.encoding,
+      delimiter_detected: iParsed.delimiter,
+      headers: iParsed.headers,
+      missing_expected_headers: iMissingHeaders,
+      row_count: issueRecords.length,
+      unique_id_unras_count: iIdCounts.size,
+      empty_id_unras_rows: iEmptyIdRows,
+      duplicate_id_unras: [],
+      duplicate_detail_ids: duplicateDetailIds,
+      invalid_dates: iInvalidDates,
+      invalid_categories: iInvalidCategories,
+      invalid_numbers: iInvalidNumbers
+    },
+    relationship: {
+      distinct_alliance_ids: aIdCounts.size,
+      distinct_issue_ids: iIdCounts.size,
+      matched_ids: matchedIds,
+      unmatched_in_issue: unmatchedInIssue,
+      unmatched_in_alliance: unmatchedInAlliance,
+      multi_alliance_event_ids: duplicateAllianceIds,
+      multi_issue_event_ids: multiIssueEventIds
+    },
+    alliance_records: allianceRecords,
+    issue_records: issueRecords
+  };
+}
+

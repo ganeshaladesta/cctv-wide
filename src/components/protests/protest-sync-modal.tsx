@@ -102,9 +102,9 @@ export function ProtestSyncModal({
       const res = await fetch("/api/integrations/unras/manual-trigger", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "x-scc-user-role": "admin"
+          "Content-Type": "application/json"
         },
+        credentials: "same-origin",
         body: JSON.stringify({})
       });
 
