@@ -39,6 +39,11 @@ import { ProtestFormModal } from "./protest-form-modal";
 import { UnrasSinglePlayerModal } from "./unras-single-player-modal";
 import { UnrasMultiViewModal } from "./unras-multiview-modal";
 import { submitProtestEditInBackground } from "@/lib/protest-edit-mutation";
+import {
+  fetchSyncStatusDeduped,
+  isTerminalSyncStatus,
+  SYNC_STATUS_POLL_INTERVAL_MS
+} from "@/lib/sync-status-poller";
 
 const ProtestLocationPicker = dynamic(
   () => import("./protest-location-picker").then((mod) => mod.ProtestLocationPicker),
@@ -262,9 +267,8 @@ export function ProtestDetailModal({
     if (syncPollInFlightRef.current) return null;
     syncPollInFlightRef.current = true;
     try {
-      const res = await fetch(`/api/protests/${id}/sync-status`, { cache: "no-store" });
-      const json = await res.json();
-      if (res.ok && json.success && json.data) {
+      const { ok, json } = await fetchSyncStatusDeduped(id);
+      if (ok && json.success && json.data) {
         setSyncInfo(json.data);
         // Update local status_sumber badge ONLY after Excel confirms outbound sync success
         if (json.data.status === "success" && json.data.status_sumber) {
@@ -330,14 +334,14 @@ export function ProtestDetailModal({
   const currentSyncStatus = syncInfo?.status;
   useEffect(() => {
     if (!isOpen || !protestId) return;
-    if (currentSyncStatus !== "pending" && currentSyncStatus !== "processing") return;
+    if (isTerminalSyncStatus(currentSyncStatus)) return;
 
     const pollIfVisible = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       void fetchSyncStatus(protestId);
     };
 
-    const interval = setInterval(pollIfVisible, 3500);
+    const interval = setInterval(pollIfVisible, SYNC_STATUS_POLL_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {

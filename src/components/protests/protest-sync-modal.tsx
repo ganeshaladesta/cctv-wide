@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, RefreshCw, CheckCircle2, AlertTriangle, Clock, Database, FileSpreadsheet, Server } from "lucide-react";
 import { ProtestSyncLog } from "@/lib/types/protests";
+import { MANUAL_SYNC_POLL_INTERVAL_MS } from "@/lib/sync-status-poller";
 
 interface ProtestSyncModalProps {
   isOpen: boolean;
@@ -40,10 +41,26 @@ export function ProtestSyncModal({
   };
 
   const [mounted, setMounted] = useState(false);
+  const mountedRef = useRef(true);
+  const isOpenRef = useRef(isOpen);
+  const pollAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (!isOpen) {
+      pollAbortRef.current?.abort();
+      setLoading(false);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     setMounted(true);
-    return () => setMounted(false);
+    mountedRef.current = true;
+    return () => {
+      setMounted(false);
+      mountedRef.current = false;
+      pollAbortRef.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -101,14 +118,22 @@ export function ProtestSyncModal({
 
       let isCompleted = false;
       const startTime = Date.now();
-      while (!isCompleted && Date.now() - startTime < 60000) {
-        await new Promise((r) => setTimeout(r, 2500));
+      while (!isCompleted && Date.now() - startTime < 60000 && mountedRef.current && isOpenRef.current) {
+        await new Promise((r) => setTimeout(r, MANUAL_SYNC_POLL_INTERVAL_MS));
+        if (!mountedRef.current || !isOpenRef.current) break;
+        if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+          continue;
+        }
         try {
+          pollAbortRef.current?.abort();
+          const controller = new AbortController();
+          pollAbortRef.current = controller;
           const pollUrl = executionId
             ? `/api/protests/sync?execution_id=${encodeURIComponent(executionId)}`
             : "/api/protests/sync";
-          const pollRes = await fetch(pollUrl, { cache: "no-store" });
+          const pollRes = await fetch(pollUrl, { cache: "no-store", signal: controller.signal });
           const pollJson = await pollRes.json();
+          if (!mountedRef.current || !isOpenRef.current) break;
           if (pollRes.ok && pollJson.success) {
             const currentLog: ProtestSyncLog | undefined =
               pollJson.execution || (pollJson.latestSyncLogs && pollJson.latestSyncLogs[0]);

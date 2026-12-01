@@ -58,6 +58,10 @@ import { ExecutiveKpiStrip } from "@/components/executive/executive-kpi-strip";
 import { UnrasPriorityPanel } from "@/components/executive/unras-priority-panel";
 import { OperationalAlertsPanel } from "@/components/executive/operational-alerts-panel";
 import { RegionalDistributionMatrix } from "@/components/executive/regional-distribution-matrix";
+import {
+  COMMAND_CENTER_POLL_INTERVAL_MS,
+  fetchProtestStatsCoalesced
+} from "@/lib/sync-status-poller";
 
 const InteractiveMap = dynamic(() => import("@/components/interactive-map"), {
   ssr: false,
@@ -292,15 +296,14 @@ export default function CommandCenter({
   const protestEventsInFlightDateRef = useRef<string | null>(null);
   const dailyOverviewInFlightDateRef = useRef<string | null>(null);
 
-  // Fetch overall UNRAS statistics
-  const fetchProtestStats = useCallback(async () => {
+  // Fetch overall UNRAS statistics (coalesced across CommandCenter + ProtestDashboard)
+  const fetchProtestStats = useCallback(async (force = false) => {
     if (protestStatsInFlightRef.current) return;
     protestStatsInFlightRef.current = true;
     try {
-      const res = await fetch("/api/protests/stats", { cache: "no-store" });
-      const j = await res.json();
-      if (j.success && j.data) {
-        setProtestStats(j.data);
+      const { ok, json } = await fetchProtestStatsCoalesced(force);
+      if (ok && json.success && json.data) {
+        setProtestStats(json.data);
       }
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat statistik unras:", err);
@@ -371,16 +374,18 @@ export default function CommandCenter({
     fetchProtestStats();
 
     const handleProtestUpdated = () => {
-      fetchProtestEvents();
-      fetchDailyOverview();
-      fetchProtestStats();
+      if (activeTab === "map" || activeTab === "protests") {
+        fetchProtestEvents();
+        fetchDailyOverview();
+      }
+      fetchProtestStats(true);
     };
 
     window.addEventListener("scc-protest-updated", handleProtestUpdated);
     return () => {
       window.removeEventListener("scc-protest-updated", handleProtestUpdated);
     };
-  }, [fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
+  }, [activeTab, fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
 
   // Midnight Rollover Watcher (Asia/Jakarta): tracks live calendar day change at 00:00 WIB without resetting historical dates
   useEffect(() => {
@@ -413,19 +418,32 @@ export default function CommandCenter({
     };
   }, [currentOperationalDateWib, selectedOperationalDateWib, fetchProtestStats]);
 
-  // Periodic background telemetry refresh (every 60s) for live operational awareness, paused when tab is hidden
+  // Periodic background telemetry refresh (every 180s) for live operational awareness,
+  // paused when tab is hidden or user is on non-UNRAS sections
   useEffect(() => {
     const refreshIfVisible = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        (activeTab === "map" || activeTab === "protests")
+      ) {
         fetchProtestEvents();
         fetchDailyOverview();
         fetchProtestStats();
       }
     };
 
-    const telemetryInterval = setInterval(refreshIfVisible, 60000);
-    return () => clearInterval(telemetryInterval);
-  }, [fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
+    const telemetryInterval = setInterval(refreshIfVisible, COMMAND_CENTER_POLL_INTERVAL_MS);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", refreshIfVisible);
+    }
+    return () => {
+      clearInterval(telemetryInterval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", refreshIfVisible);
+      }
+    };
+  }, [activeTab, fetchProtestEvents, fetchDailyOverview, fetchProtestStats]);
 
   const cities = useMemo(() => {
     if (!selectedProvince) return allCities;

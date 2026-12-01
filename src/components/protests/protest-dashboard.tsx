@@ -34,6 +34,13 @@ import { ProtestDetailModal } from "./protest-detail-modal";
 import { ProtestCreateModal } from "./protest-create-modal";
 import { ProtestSyncModal } from "./protest-sync-modal";
 import { Camera } from "@/lib/types";
+import {
+  fetchProtestStatsCoalesced,
+  fetchSyncStatusDeduped,
+  MANUAL_SYNC_POLL_INTERVAL_MS,
+  SYNC_STATUS_POLL_INTERVAL_MS,
+  shouldPollSyncStatus
+} from "@/lib/sync-status-poller";
 
 interface ProtestDashboardProps {
   onViewOnMap?: (event: ProtestEvent) => void;
@@ -93,14 +100,24 @@ export function ProtestDashboard({
     message: string;
   } | null>(null);
   const [syncButtonText, setSyncButtonText] = useState("Sinkronisasi Manual");
+  const mountedRef = useRef(true);
+  const manualSyncAbortRef = useRef<AbortController | null>(null);
+  const fetchProtestsInFlightRef = useRef(false);
 
-  // Fetch KPI Stats (never flash fake 0)
-  const fetchStats = async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      manualSyncAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Fetch KPI Stats (never flash fake 0; coalesced across CommandCenter + ProtestDashboard)
+  const fetchStats = async (force = false) => {
     setStatsLoading(true);
     try {
-      const res = await fetch("/api/protests/stats", { cache: "no-store" });
-      const json = await res.json();
-      if (res.ok && json.success && json.data) {
+      const { ok, json } = await fetchProtestStatsCoalesced(force);
+      if (ok && json.success && json.data) {
         setStats(json.data);
       }
     } catch (err) {
@@ -154,19 +171,27 @@ export function ProtestDashboard({
         message: "Permintaan sinkronisasi diterima. Menunggu proses Power Automate."
       });
 
-      // Poll execution status until backend confirms completion
+      // Poll execution status until backend confirms completion (paused when hidden, cleaned up on unmount)
       let isCompleted = false;
       const startTime = Date.now();
       const maxPollingMs = 60000; // 60 seconds failsafe timeout
 
-      while (!isCompleted && Date.now() - startTime < maxPollingMs) {
-        await new Promise((resolve) => setTimeout(resolve, 2500));
+      while (!isCompleted && Date.now() - startTime < maxPollingMs && mountedRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, MANUAL_SYNC_POLL_INTERVAL_MS));
+        if (!mountedRef.current) break;
+        if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+          continue;
+        }
         try {
+          manualSyncAbortRef.current?.abort();
+          const controller = new AbortController();
+          manualSyncAbortRef.current = controller;
           const pollUrl = executionId
             ? `/api/protests/sync?execution_id=${encodeURIComponent(executionId)}`
             : "/api/protests/sync";
-          const pollRes = await fetch(pollUrl, { cache: "no-store" });
+          const pollRes = await fetch(pollUrl, { cache: "no-store", signal: controller.signal });
           const pollJson = await pollRes.json();
+          if (!mountedRef.current) break;
           if (pollRes.ok && pollJson.success) {
             const currentLog: ProtestSyncLog | undefined =
               pollJson.execution || (pollJson.latestSyncLogs && pollJson.latestSyncLogs[0]);
@@ -225,6 +250,8 @@ export function ProtestDashboard({
 
   // Fetch Protests List (supports silent background refresh without blocking UI with global loading spinner)
   const fetchProtests = useCallback(async (options?: { silent?: boolean }) => {
+    if (options?.silent && fetchProtestsInFlightRef.current) return;
+    fetchProtestsInFlightRef.current = true;
     if (!options?.silent) {
       setLoading(true);
     }
@@ -273,6 +300,7 @@ export function ProtestDashboard({
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan saat memuat data.");
     } finally {
+      fetchProtestsInFlightRef.current = false;
       if (!options?.silent) {
         setLoading(false);
       }
@@ -316,16 +344,17 @@ export function ProtestDashboard({
     if (typeof window === "undefined") return;
     const handleProtestUpdated = () => {
       fetchProtests({ silent: true });
-      fetchStats();
+      fetchStats(true);
     };
     window.addEventListener("scc-protest-updated", handleProtestUpdated);
     return () => window.removeEventListener("scc-protest-updated", handleProtestUpdated);
   }, [fetchProtests]);
 
-  // Poll independent outbound sync status ONLY for active pending/processing records, with per-record in-flight guard and visibility pause
+  // Poll independent outbound sync status ONLY for active pending/processing records,
+  // excluding any record currently open in ProtestDetailModal (which polls its own status).
   const inFlightSyncPollsRef = useRef<Set<string>>(new Set());
   const activeSyncIdsKey = Object.entries(recordSyncStates)
-    .filter(([, state]) => state.status === "pending" || state.status === "processing")
+    .filter(([id, state]) => id !== selectedProtestId && shouldPollSyncStatus(state.status, "visible"))
     .map(([id]) => id)
     .sort()
     .join(",");
@@ -343,9 +372,8 @@ export function ProtestDashboard({
           if (inFlightSyncPollsRef.current.has(id)) return;
           inFlightSyncPollsRef.current.add(id);
           try {
-            const res = await fetch(`/api/protests/${id}/sync-status`, { cache: "no-store" });
-            const json = await res.json();
-            if (res.ok && json.success && json.data) {
+            const { ok, json } = await fetchSyncStatusDeduped(id);
+            if (ok && json.success && json.data) {
               const nextSyncStatus = json.data.status || "none";
               setRecordSyncStates((prev) => ({
                 ...prev,
@@ -384,7 +412,7 @@ export function ProtestDashboard({
       );
     };
 
-    const interval = setInterval(pollActiveRecords, 3500);
+    const interval = setInterval(pollActiveRecords, SYNC_STATUS_POLL_INTERVAL_MS);
 
     const handleVisibilityChange = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {

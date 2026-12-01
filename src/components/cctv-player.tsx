@@ -21,6 +21,7 @@ import {
   isTokenExchangeWrapperUrl,
   normalizeLegacyStreamUrl
 } from "@/lib/stream-url";
+import { CCTV_SNAPSHOT_POLL_INTERVAL_MS } from "@/lib/sync-status-poller";
 import {
   CCTVStreamMonitor,
   StreamClassification
@@ -177,17 +178,37 @@ export function CCTVPlayer({
       );
     }
   }, [isMixedContentBlocked]);
-  // Snapshot polling timer
+  const snapshotInFlightRef = useRef(false);
+  const snapshotStartedAtRef = useRef(0);
+
+  // Snapshot polling timer (15s interval, paused when hidden/invisible, no overlapping frame loads)
   useEffect(() => {
     if (activeProtocol !== "SNAPSHOT" || !isVisible || isMixedContentBlocked) {
+      snapshotInFlightRef.current = false;
       return;
     }
-    const interval = setInterval(() => {
-      if (!document.hidden) {
-        setSnapshotTick((t) => t + 1);
+
+    const triggerSnapshotRefresh = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      // Prevent overlapping snapshot requests unless previous load has stalled >20s
+      if (snapshotInFlightRef.current && Date.now() - snapshotStartedAtRef.current < 20000) {
+        return;
       }
-    }, 6000);
-    return () => clearInterval(interval);
+      snapshotInFlightRef.current = true;
+      snapshotStartedAtRef.current = Date.now();
+      setSnapshotTick((t) => t + 1);
+    };
+
+    const interval = setInterval(triggerSnapshotRefresh, CCTV_SNAPSHOT_POLL_INTERVAL_MS);
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", triggerSnapshotRefresh);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", triggerSnapshotRefresh);
+      }
+    };
   }, [activeProtocol, isVisible, isMixedContentBlocked]);
 
   // HLS & MP4 Video lifecycle with continuous health monitoring & auto-recovery
@@ -518,10 +539,12 @@ export function CCTVPlayer({
               alt={camera.name}
               className="w-full h-full object-contain"
               onLoad={() => {
+                snapshotInFlightRef.current = false;
                 setLoading(false);
                 setError(null);
               }}
               onError={() => {
+                snapshotInFlightRef.current = false;
                 // Only allow single snapshot proxy fallback; NEVER proxy continuous MJPEG streams
                 if (
                   activeProtocol === "SNAPSHOT" &&
