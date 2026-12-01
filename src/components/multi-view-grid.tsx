@@ -84,6 +84,17 @@ export function getFullscreenGridClass(size: GridLayoutSize): string {
   return found ? found.fullscreenGridClass : LAYOUT_OPTIONS[2].fullscreenGridClass;
 }
 
+/**
+ * Closes the camera picker modal only when both pointerdown and click target the backdrop itself,
+ * preventing accidental dismissal when drag-selecting text from the search input onto the backdrop.
+ */
+export function shouldClosePickerOnBackdropClick(
+  startedOnBackdrop: boolean,
+  isBackdropTarget: boolean
+): boolean {
+  return Boolean(startedOnBackdrop && isBackdropTarget);
+}
+
 const REGIONAL_PRESETS: Array<{ label: string; query: string }> = [
   { label: "Kota Bandung (PELINDUNG)", query: "Bandung" },
   { label: "DI Yogyakarta & Malioboro", query: "Yogyakarta" },
@@ -208,6 +219,7 @@ export default function MultiViewGrid({
   const [favoritesNotice, setFavoritesNotice] = useState<string | null>(null);
   const [isWallFullscreen, setIsWallFullscreen] = useState(false);
   const [isFallbackFullscreen, setIsFallbackFullscreen] = useState(false);
+  const pickerPointerDownOnBackdropRef = useRef(false);
 
   const isEffectiveFullscreen = isWallFullscreen || isFallbackFullscreen;
 
@@ -600,7 +612,16 @@ export default function MultiViewGrid({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
           style={{ zIndex: 900 }}
-          onClick={() => setPickerSlot(null)}
+          onPointerDown={(e) => {
+            pickerPointerDownOnBackdropRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const startedOnBackdrop = pickerPointerDownOnBackdropRef.current;
+            pickerPointerDownOnBackdropRef.current = false;
+            if (shouldClosePickerOnBackdropClick(startedOnBackdrop, e.target === e.currentTarget)) {
+              setPickerSlot(null);
+            }
+          }}
           className="fixed inset-0 z-[900] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
         >
           <motion.div
