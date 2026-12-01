@@ -16,7 +16,8 @@ import {
   Heart,
   Radio,
   ArrowUpRight,
-  LogOut
+  LogOut,
+  BarChart3
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/branding";
 import { useFavorites, usePrefersReducedMotion } from "@/lib/hooks";
@@ -236,6 +237,18 @@ export function MobileNavigation({
                 <span>Direktori 38 Provinsi</span>
               </Link>
               <Link
+                href="/analytics"
+                onClick={onClose}
+                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                  pathname?.startsWith("/analytics")
+                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span>Analisis & Infografis</span>
+              </Link>
+              <Link
                 href="/about"
                 onClick={onClose}
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
@@ -387,6 +400,13 @@ export function ResponsiveHeader({
       active: pathname?.startsWith("/kamera")
     },
     {
+      href: "/analytics",
+      label: "Analisis & Infografis",
+      icon: <BarChart3 className="w-3.5 h-3.5 text-sky-400" />,
+      active: pathname?.startsWith("/analytics"),
+      testId: "header-link-analytics"
+    },
+    {
       href: "/about",
       label: "Tentang Sistem",
       icon: <Info className="w-3.5 h-3.5" />,
@@ -459,6 +479,15 @@ export function ResponsiveHeader({
                     </motion.button>
                   );
                 })}
+                <Link
+                  href="/analytics"
+                  title="Analisis & Infografis UNRAS"
+                  data-testid="header-link-analytics-tab"
+                  className="ml-0.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white hover:bg-sky-500/15 border border-sky-500/25 transition-colors inline-flex items-center gap-1.5"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>Analisis & Infografis</span>
+                </Link>
                 <Link
                   href="/about"
                   title="Tentang Sistem"
