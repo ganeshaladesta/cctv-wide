@@ -52,12 +52,23 @@ const ProtestLocationPicker = dynamic(
   { ssr: false }
 );
 
+import {
+  getFailedProtestEditDraft,
+  isProtestEditInFlight,
+  submitProtestEditInBackground
+} from "@/lib/protest-edit-mutation";
+
 export interface ProtestFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   mode: "create" | "edit";
   initialData?: Partial<ProtestEvent> | null;
   onSaved: (event: ProtestEvent) => void;
+  onBackgroundSave?: (
+    protestId: string,
+    payload: Record<string, any>,
+    optimisticPatch: Partial<ProtestEvent>
+  ) => boolean;
   currentUser?: { id?: string; name?: string; role?: string };
 }
 
@@ -67,6 +78,7 @@ export function ProtestFormModal({
   mode,
   initialData,
   onSaved,
+  onBackgroundSave,
   currentUser
 }: ProtestFormModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -142,7 +154,8 @@ export function ProtestFormModal({
     setShowCustomLocationInput(false);
 
     if (mode === "edit" && initialData) {
-      const p = initialData;
+      const failedDraft = getFailedProtestEditDraft(initialData.id);
+      const p = failedDraft ? { ...initialData, ...failedDraft } : initialData;
       setFormData({
         kategori_kejadian: p.kategori_kejadian || "Unjuk Rasa",
         tanggal: p.tanggal || new Date().toISOString().split("T")[0],
@@ -357,66 +370,89 @@ export function ProtestFormModal({
       }
     }
 
+    const payload: Record<string, any> = {
+      kategori_kejadian: formData.kategori_kejadian,
+      tanggal: formData.tanggal,
+      urutan_bulan: formData.urutan_bulan ? Number(formData.urutan_bulan) : null,
+      kp_kpw: formData.kp_kpw,
+      regional: formData.regional,
+      provinsi: formData.provinsi,
+      kota_kabupaten: formData.kota_kabupaten,
+      waktu_mulai: formData.waktu_mulai,
+      waktu_selesai: formData.waktu_selesai || null,
+      lokasi: formData.lokasi.trim(),
+      titik_kumpul: formData.titik_kumpul.trim() || null,
+      sasaran_aksi: formData.sasaran_aksi.trim() || null,
+      wilayah_hukum: formData.wilayah_hukum.trim() || null,
+      validated_lat: formData.validated_lat ? parseFloat(formData.validated_lat) : null,
+      validated_lng: formData.validated_lng ? parseFloat(formData.validated_lng) : null,
+      location_validation_status: formData.validated_lat && formData.validated_lng ? "verified" : "unmapped",
+      organisasi_kelompok: formData.organisasi_kelompok.trim() || null,
+      korlap_pimpinan: formData.korlap_pimpinan.trim() || null,
+      estimasi_massa_source: formData.estimasi_massa_source ? parseInt(formData.estimasi_massa_source, 10) : null,
+      isu_tuntutan: formData.isu_tuntutan.trim(),
+      kategori_isu: formData.kategori_isu,
+      dampak: formData.dampak,
+      keterangan_dampak: formData.keterangan_dampak.trim() || null,
+      nama_pelapor: formData.nama_pelapor.trim() || defaultReporterName,
+      info_awal: formData.info_awal.trim() || null,
+      tindak_lanjut: formData.tindak_lanjut.trim() || null,
+      situation_summary: formData.situation_summary.trim() || null,
+      editorial_draft: formData.redaksi.trim() || null,
+      progres_asistensi: formData.progres_asistensi.trim() || null,
+      status: formData.status,
+      urgency: formData.urgency,
+      realisasi: formData.realisasi
+    };
+
+    if (mode === "edit") {
+      if (!initialData?.id) {
+        setError("ID rekaman tidak ditemukan untuk mode edit.");
+        return;
+      }
+      if (isProtestEditInFlight(initialData.id)) {
+        setError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
+        return;
+      }
+
+      const frozenPayload = Object.freeze({ ...payload });
+      const optimisticPatch: Partial<ProtestEvent> = {
+        ...frozenPayload,
+        editorial_draft: frozenPayload.editorial_draft
+      };
+
+      const started = onBackgroundSave
+        ? onBackgroundSave(initialData.id, frozenPayload, optimisticPatch)
+        : submitProtestEditInBackground({
+            protestId: initialData.id,
+            payload: frozenPayload,
+            optimisticPatch,
+            userRole: currentUser?.role || "operator",
+            onSuccess: (updated) => onSaved(updated)
+          }).accepted;
+
+      if (!started) {
+        setError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
+        return;
+      }
+
+      setIsDirty(false);
+      onClose();
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const payload: Record<string, any> = {
-        kategori_kejadian: formData.kategori_kejadian,
-        tanggal: formData.tanggal,
-        urutan_bulan: formData.urutan_bulan ? Number(formData.urutan_bulan) : null,
-        kp_kpw: formData.kp_kpw,
-        regional: formData.regional,
-        provinsi: formData.provinsi,
-        kota_kabupaten: formData.kota_kabupaten,
-        waktu_mulai: formData.waktu_mulai,
-        waktu_selesai: formData.waktu_selesai || null,
-        lokasi: formData.lokasi.trim(),
-        titik_kumpul: formData.titik_kumpul.trim() || null,
-        sasaran_aksi: formData.sasaran_aksi.trim() || null,
-        wilayah_hukum: formData.wilayah_hukum.trim() || null,
-        validated_lat: formData.validated_lat ? parseFloat(formData.validated_lat) : null,
-        validated_lng: formData.validated_lng ? parseFloat(formData.validated_lng) : null,
-        location_validation_status: formData.validated_lat && formData.validated_lng ? "verified" : "unmapped",
-        organisasi_kelompok: formData.organisasi_kelompok.trim() || null,
-        korlap_pimpinan: formData.korlap_pimpinan.trim() || null,
-        estimasi_massa_source: formData.estimasi_massa_source ? parseInt(formData.estimasi_massa_source, 10) : null,
-        isu_tuntutan: formData.isu_tuntutan.trim(),
-        kategori_isu: formData.kategori_isu,
-        dampak: formData.dampak,
-        keterangan_dampak: formData.keterangan_dampak.trim() || null,
-        nama_pelapor: formData.nama_pelapor.trim() || defaultReporterName,
-        info_awal: formData.info_awal.trim() || null,
-        tindak_lanjut: formData.tindak_lanjut.trim() || null,
-        situation_summary: formData.situation_summary.trim() || null,
-        editorial_draft: formData.redaksi.trim() || null,
-        progres_asistensi: formData.progres_asistensi.trim() || null,
-        status: formData.status,
-        urgency: formData.urgency,
-        realisasi: formData.realisasi
-      };
-
-      let res: Response;
-      if (mode === "create") {
-        payload.id_kejadian = formData.id_kejadian || generateIdKejadian(formData.provinsi, formData.tanggal);
-        res = await fetch("/api/protests", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-scc-user-role": currentUser?.role || "operator"
-          },
-          body: JSON.stringify(payload)
-        });
-      } else {
-        if (!initialData?.id) throw new Error("ID rekaman tidak ditemukan untuk mode edit.");
-        res = await fetch(`/api/protests/${initialData.id}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            "x-scc-user-role": currentUser?.role || "operator"
-          },
-          body: JSON.stringify(payload)
-        });
-      }
+      payload.id_kejadian = formData.id_kejadian || generateIdKejadian(formData.provinsi, formData.tanggal);
+      const res = await fetch("/api/protests", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-scc-user-role": currentUser?.role || "operator"
+        },
+        body: JSON.stringify(payload)
+      });
 
       const json = await res.json();
       if (!res.ok || !json.success) {

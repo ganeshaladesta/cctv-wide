@@ -38,6 +38,7 @@ import dynamic from "next/dynamic";
 import { ProtestFormModal } from "./protest-form-modal";
 import { UnrasSinglePlayerModal } from "./unras-single-player-modal";
 import { UnrasMultiViewModal } from "./unras-multiview-modal";
+import { submitProtestEditInBackground } from "@/lib/protest-edit-mutation";
 
 const ProtestLocationPicker = dynamic(
   () => import("./protest-location-picker").then((mod) => mod.ProtestLocationPicker),
@@ -116,6 +117,7 @@ export function ProtestDetailModal({
     title: string;
     syncStatusText: string;
     kodeUnras?: string;
+    variant?: "success" | "saving" | "error";
   } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -355,18 +357,47 @@ export function ProtestDetailModal({
     };
   }, [isOpen, protestId, currentSyncStatus, fetchSyncStatus]);
 
+  const toastVariant = saveToast?.variant || "success";
   const floatingToastPortal =
     mounted && typeof document !== "undefined" && saveToast
       ? createPortal(
           <div
             data-testid="unras-save-toast"
-            className="fixed top-5 right-5 z-[110000] px-4 py-3 bg-[#0D121B]/95 backdrop-blur-md text-white text-xs rounded-2xl shadow-2xl flex items-center gap-3 border border-emerald-500/40 pointer-events-auto"
+            className={`fixed top-5 right-5 z-[110000] px-4 py-3 bg-[#0D121B]/95 backdrop-blur-md text-white text-xs rounded-2xl shadow-2xl flex items-center gap-3 border pointer-events-auto ${
+              toastVariant === "error"
+                ? "border-red-500/50"
+                : toastVariant === "saving"
+                ? "border-blue-500/40"
+                : "border-emerald-500/40"
+            }`}
           >
-            <div className="p-1.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
-              <CheckCircle2 className="w-4 h-4" />
+            <div
+              className={`p-1.5 rounded-xl border shrink-0 ${
+                toastVariant === "error"
+                  ? "bg-red-500/20 text-red-400 border-red-500/30"
+                  : toastVariant === "saving"
+                  ? "bg-blue-500/20 text-blue-400 border-blue-500/30"
+                  : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+              }`}
+            >
+              {toastVariant === "error" ? (
+                <AlertCircle className="w-4 h-4" />
+              ) : toastVariant === "saving" ? (
+                <Clock className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
             </div>
             <div className="space-y-0.5">
-              <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+              <div
+                className={`font-bold flex items-center gap-1.5 ${
+                  toastVariant === "error"
+                    ? "text-red-300"
+                    : toastVariant === "saving"
+                    ? "text-blue-300"
+                    : "text-emerald-300"
+                }`}
+              >
                 <span>{saveToast.title}</span>
                 {saveToast.kodeUnras && (
                   <span className="px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-mono text-white">
@@ -374,8 +405,16 @@ export function ProtestDetailModal({
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-amber-300 flex items-center gap-1 font-medium">
-                <Clock className="w-3 h-3 animate-pulse" />
+              <div
+                className={`text-[11px] flex items-center gap-1 font-medium ${
+                  toastVariant === "error"
+                    ? "text-red-200/90"
+                    : toastVariant === "saving"
+                    ? "text-blue-200/90"
+                    : "text-amber-300"
+                }`}
+              >
+                {toastVariant === "success" && <Clock className="w-3 h-3 animate-pulse" />}
                 <span>{saveToast.syncStatusText}</span>
               </div>
             </div>
@@ -1647,6 +1686,43 @@ export function ProtestDetailModal({
           onSaved={(updated) => {
             setEventData(updated);
             handleDurableSaveAccepted(updated, { status: "pending" });
+          }}
+          onBackgroundSave={(targetId, payload, optimisticPatch) => {
+            const previousEvent = eventData;
+            const { accepted } = submitProtestEditInBackground({
+              protestId: targetId,
+              payload,
+              optimisticPatch,
+              userRole: "operator",
+              onOptimistic: () => {
+                setSaveError(null);
+                setEventData((prev) => (prev ? { ...prev, ...optimisticPatch } : prev));
+                setSaveToast({
+                  variant: "saving",
+                  title: "Menyimpan perubahan...",
+                  syncStatusText: "Memproses pembaruan di latar belakang",
+                  kodeUnras: previousEvent?.kode_unras || ""
+                });
+              },
+              onSuccess: (updated, outboundSync) => {
+                setEventData(updated);
+                handleDurableSaveAccepted(updated, outboundSync || { status: "pending" });
+              },
+              onError: (errMsg) => {
+                if (previousEvent) {
+                  setEventData(previousEvent);
+                }
+                setSaveError(errMsg);
+                setSaveToast({
+                  variant: "error",
+                  title: "Gagal menyimpan perubahan",
+                  syncStatusText: errMsg,
+                  kodeUnras: previousEvent?.kode_unras || ""
+                });
+                setTimeout(() => setSaveToast(null), 6000);
+              }
+            });
+            return accepted;
           }}
         />
       )}
