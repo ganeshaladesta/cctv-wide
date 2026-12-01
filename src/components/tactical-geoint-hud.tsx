@@ -214,7 +214,7 @@ export function TacticalGeoIntHud({
   return (
     <div
       data-testid="tactical-geoint-hud"
-      className="absolute bottom-4 right-4 z-[30] w-[350px] sm:w-[420px] max-w-[calc(100vw-32px)] bg-[#070B12]/95 backdrop-blur-xl border border-blue-500/30 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] text-white overflow-hidden transition-all duration-300 pointer-events-auto"
+      className="absolute bottom-4 right-4 z-[30] w-[350px] sm:w-[420px] max-w-[calc(100vw-32px)] bg-[#0F172A]/[0.97] border border-slate-700/90 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] text-white overflow-hidden transition-all duration-300 pointer-events-auto"
       style={{ isolation: "isolate" }}
     >
       {/* Header Bar with OSINT / Tactical Aesthetic */}

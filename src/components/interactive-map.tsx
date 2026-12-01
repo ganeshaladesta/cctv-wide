@@ -1605,34 +1605,34 @@ export default function InteractiveMap({
       <div
         data-testid="map-controls-bar"
         style={{ zIndex: 25 }}
-        className="absolute top-2.5 inset-x-2.5 z-[25] flex flex-wrap items-center justify-between gap-1.5 pointer-events-none"
+        className="absolute top-2.5 inset-x-2.5 z-[25] flex flex-wrap items-start justify-between gap-2 pointer-events-none"
       >
         {/* Left: Tactical Map Layers & Radius Controls */}
-        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full">
+        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full min-w-0">
           <div
             data-testid="map-camera-counter"
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#090C12]/92 backdrop-blur-md border border-[var(--border-default)] text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 shadow-lg"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 shadow-lg"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 !showCctvMarkers
-                  ? "bg-slate-500"
+                  ? "bg-slate-400"
                   : loadingMarkers
-                  ? "bg-[#F59E0B] animate-ping"
-                  : "bg-[#10B981] animate-pulse"
+                  ? "bg-amber-400 animate-ping"
+                  : "bg-emerald-400 animate-pulse"
               }`}
             />
             <span
               className={`font-semibold font-mono tabular-nums ${
-                showCctvMarkers ? "text-[#F3F6FB]" : "text-[#98A4B8] line-through decoration-slate-500"
+                showCctvMarkers ? "text-slate-50" : "text-slate-400 line-through decoration-slate-500"
               }`}
             >
               {validMarkers.length.toLocaleString("id-ID")}
             </span>
-            <span className="text-[#98A4B8]">
+            <span className="text-slate-300">
               {showCctvMarkers ? "kamera" : "kamera (sembunyi)"}
             </span>
-            <span className="hidden sm:inline text-[11px] text-[#10B981] font-mono tabular-nums border-l border-[var(--border-subtle)] pl-2">
+            <span className="hidden sm:inline text-[11px] text-emerald-400 font-mono tabular-nums border-l border-slate-700 pl-2">
               {onlineValidCount.toLocaleString("id-ID")} Online
             </span>
           </div>
@@ -1644,21 +1644,21 @@ export default function InteractiveMap({
               data-testid="layer-visibility-dropdown-btn"
               onClick={() => setIsLayerMenuOpen((o) => !o)}
               title="Filter Visibilitas Layer Peta (CCTV, Kantor BI, UNRAS)"
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border backdrop-blur-md transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
                 (showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0) === 3
-                  ? "bg-[#090C12]/92 border-[var(--border-default)] text-[#F3F6FB] hover:border-[#3B82F6]/50"
+                  ? "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-50 hover:border-blue-400/70"
                   : (showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0) > 0
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-blue-300"
-                  : "bg-red-500/15 border-red-500/35 text-red-300"
+                  ? "bg-[#1E3A8A]/[0.97] border-blue-400/70 text-blue-100"
+                  : "bg-[#450A0A]/[0.97] border-red-400/70 text-red-100"
               }`}
             >
               <Layers className="w-3.5 h-3.5 text-blue-400" />
               <span>Visibilitas Layer</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-white tabular-nums border border-white/10">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-white tabular-nums border border-slate-600">
                 {(showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0)}/3
               </span>
               <ChevronDown
-                className={`w-3 h-3 text-[#98A4B8] transition-transform duration-200 ${
+                className={`w-3 h-3 text-slate-300 transition-transform duration-200 ${
                   isLayerMenuOpen ? "rotate-180" : ""
                 }`}
               />
@@ -1667,7 +1667,7 @@ export default function InteractiveMap({
             {isLayerMenuOpen && (
               <div
                 data-testid="layer-visibility-menu"
-                className="absolute top-full left-0 mt-1.5 w-64 bg-[#090C12]/98 backdrop-blur-xl border border-[var(--border-default)] rounded-xl shadow-2xl p-2.5 z-[35] space-y-2 text-xs"
+                className="absolute top-full left-0 mt-1.5 w-64 bg-[#0F172A]/[0.98] border border-slate-700/90 rounded-xl shadow-2xl p-2.5 z-[35] space-y-2 text-xs"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
@@ -1810,10 +1810,10 @@ export default function InteractiveMap({
           <button
             type="button"
             onClick={() => setClustering((c) => !c)}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border backdrop-blur-md transition-colors shadow-lg cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border transition-colors shadow-lg cursor-pointer ${
               clustering
-                ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                : "bg-[#090C12]/92 border-[var(--border-default)] text-[#98A4B8] hover:text-white"
+                ? "bg-[#1E3A8A]/[0.97] border-blue-400/70 text-white"
+                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-300 hover:text-white"
             }`}
           >
             Cluster: {clustering ? "ON" : "OFF"}
@@ -1835,8 +1835,8 @@ export default function InteractiveMap({
               handleSetUnrasRadius(nextMap[unrasRadiusDistance] ?? DEFAULT_UNRAS_RADIUS_METERS);
             }}
             title="Mengatur jarak analisis dari titik kejadian unjuk rasa."
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border backdrop-blur-md transition-all shadow-lg flex items-center gap-1.5 cursor-pointer bg-red-500/15 border-red-500/40 text-red-300 hover:text-white hover:bg-red-500/25 ${
-              !showProtestLayer ? "opacity-75" : ""
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer bg-[#450A0A]/[0.97] border-red-400/70 text-red-100 hover:text-white hover:bg-[#7F1D1D]/[0.97] ${
+              !showProtestLayer ? "opacity-80" : ""
             }`}
           >
             <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
@@ -1849,11 +1849,11 @@ export default function InteractiveMap({
           {/* Radius Pemantauan BI (Independent Toggle + Meter Radius Options: 50, 100, 150, 200, 250 m) */}
           <div
             data-testid="bi-radius-control-group"
-            className={`px-2 sm:px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-medium border backdrop-blur-md transition-all shadow-lg flex items-center gap-1.5 ${
+            className={`px-2 sm:px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-medium border transition-all shadow-lg flex items-center gap-1.5 ${
               isOfficeRadiusEnabled
-                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                : "bg-[#090C12]/92 border-[var(--border-default)] text-[#98A4B8]"
-            } ${!showBIOfficeLayer ? "opacity-75" : ""}`}
+                ? "bg-[#064E3B]/[0.97] border-emerald-400/70 text-emerald-100"
+                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-300"
+            } ${!showBIOfficeLayer ? "opacity-80" : ""}`}
           >
             <button
               type="button"
@@ -1913,10 +1913,10 @@ export default function InteractiveMap({
                 return next;
               });
             }}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border backdrop-blur-md transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
               isGeoIntHudOpen
                 ? "bg-blue-600 border-blue-400 text-white shadow-blue-500/25"
-                : "bg-[#090C12]/92 border-blue-500/30 text-blue-400 hover:text-white"
+                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-blue-300 hover:text-white hover:border-blue-400/70"
             }`}
           >
             <Radar className={`w-3.5 h-3.5 ${isGeoIntHudOpen ? "animate-spin" : ""}`} />
@@ -1924,22 +1924,21 @@ export default function InteractiveMap({
           </button>
         </div>
 
-        {/* Right: OSM Basemap Switcher & Navigation Controls (z-index: 20) */}
+        {/* Right: OSM Basemap Switcher & Navigation Controls */}
         <div
           data-testid="osm-basemap-switcher"
-          style={{ zIndex: 20 }}
-          className="flex flex-wrap items-center gap-1 sm:gap-1.5 pointer-events-auto"
+          className="flex flex-wrap items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0"
         >
-          <div className="flex items-center bg-[#090C12]/92 backdrop-blur-md border border-[var(--border-default)] rounded-xl p-1 shadow-lg">
-            <Layers className="w-3.5 h-3.5 text-[#60A5FA] ml-1 mr-1 hidden xs:inline" />
+          <div className="flex items-center bg-[#0F172A]/[0.97] border border-slate-700/90 rounded-xl p-1 shadow-lg">
+            <Layers className="w-3.5 h-3.5 text-blue-400 ml-1 mr-1 hidden xs:inline" />
             <button
               type="button"
               data-testid="osm-dark-btn"
               onClick={() => setDarkFilter(true)}
-              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors ${
+              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
                 darkFilter
                   ? "bg-[#3B82F6] text-white"
-                  : "text-[#98A4B8] hover:text-[#F3F6FB]"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               OSM Gelap
@@ -1948,10 +1947,10 @@ export default function InteractiveMap({
               type="button"
               data-testid="osm-standard-btn"
               onClick={() => setDarkFilter(false)}
-              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors ${
+              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
                 !darkFilter
                   ? "bg-[#3B82F6] text-white"
-                  : "text-[#98A4B8] hover:text-[#F3F6FB]"
+                  : "text-slate-300 hover:text-white"
               }`}
             >
               OSM Standar
@@ -1963,7 +1962,7 @@ export default function InteractiveMap({
             onClick={handleLocateMe}
             title="Lokasi Saya"
             aria-label="Lokasi Saya"
-            className="p-1.5 sm:p-2 rounded-xl bg-[#090C12]/92 backdrop-blur-md border border-[var(--border-default)] text-[#E2E8F0] hover:bg-[#161C2B] hover:text-white shadow-lg transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
           >
             <Navigation className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -1973,7 +1972,7 @@ export default function InteractiveMap({
             onClick={handleResetView}
             title="Reset Peta Indonesia"
             aria-label="Reset Peta Indonesia"
-            className="p-1.5 sm:p-2 rounded-xl bg-[#090C12]/92 backdrop-blur-md border border-[var(--border-default)] text-[#E2E8F0] hover:bg-[#161C2B] hover:text-white shadow-lg transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -1983,7 +1982,7 @@ export default function InteractiveMap({
             onClick={toggleFullscreen}
             title="Peta Layar Penuh"
             aria-label="Peta Layar Penuh"
-            className="p-1.5 sm:p-2 rounded-xl bg-[#090C12]/92 backdrop-blur-md border border-[var(--border-default)] text-[#E2E8F0] hover:bg-[#161C2B] hover:text-white shadow-lg transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
           >
             {isFullscreen ? (
               <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

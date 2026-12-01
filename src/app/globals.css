@@ -299,9 +299,9 @@
 }
 
 .leaflet-bar a {
-  background-color: rgba(11, 15, 23, 0.94) !important;
+  background-color: rgba(15, 23, 42, 0.97) !important;
   color: var(--text-primary) !important;
-  border-bottom-color: var(--border-default) !important;
+  border-bottom-color: rgba(51, 65, 85, 0.9) !important;
 }
 
 .leaflet-bar a:hover {
