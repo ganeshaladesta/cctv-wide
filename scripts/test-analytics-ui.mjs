@@ -107,6 +107,14 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
     path.resolve(process.cwd(), "src/components/branding.tsx"),
     "utf8"
   );
+  const chartsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
+    "utf8"
+  );
+  assert.doesNotMatch(
+    chartsSrc,
+    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
+  );
 
   assert.match(dashboardSrc, /new AbortController\(\)/);
   assert.match(dashboardSrc, /canImportAnalytics\(userRole\)/);
@@ -222,6 +230,14 @@ test("7. MobileNavigation exposes unified global navigation and Keluar", () => {
     path.resolve(process.cwd(), "src/components/branding.tsx"),
     "utf8"
   );
+  const chartsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
+    "utf8"
+  );
+  assert.doesNotMatch(
+    chartsSrc,
+    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
+  );
   // Unified MobileNavigation renders mobile-nav-analytics once
   const analyticsMatches = brandingSrc.match(/data-testid="mobile-nav-analytics"/g) ?? [];
   assert.equal(analyticsMatches.length, 1);
@@ -244,6 +260,14 @@ test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Comma
   const brandingSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/branding.tsx"),
     "utf8"
+  );
+  const chartsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
+    "utf8"
+  );
+  assert.doesNotMatch(
+    chartsSrc,
+    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
   );
   const ccSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/command-center.tsx"),
@@ -402,6 +426,54 @@ test("9. Executive dashboard removes Filter Analisis panel, defaults to current 
   assert.equal(agg2027.totals.total_distinct_events, 0);
   assert.equal(agg2027.totals.total_alliance_rows, 0);
   assert.equal(agg2027.totals.total_issue_details, 0);
+});
+
+test("10. IssueStepProgress preserves 4 editorial periods, IntersectionObserver, reduced-motion, and desktop/mobile responsiveness", () => {
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
+    "utf8"
+  );
+  const stepSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/issue-step-progress.tsx"),
+    "utf8"
+  );
+
+  // Dashboard uses IssueStepProgress with official narrative
+  assert.match(dashboardSrc, /<IssueStepProgress[\s\S]*?OFFICIAL_UNRAS_2026_NARRATIVE\.issueCharacteristics/);
+
+  // Exact 4 timeline items & editorial copy preserved in order
+  assert.deepEqual(
+    OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics,
+    [
+      {
+        period: "AWAL–PERTENGAHAN TAHUN",
+        description: "Ekonomi, ketenagakerjaan, dan kesejahteraan."
+      },
+      {
+        period: "PERTENGAHAN TAHUN",
+        description: "Hukum, penegakan keadilan, dan konflik agraria."
+      },
+      {
+        period: "SEPTEMBER–OKTOBER",
+        description: "Agraria, politik, demokrasi, dan evaluasi kebijakan pemerintah."
+      },
+      {
+        period: "NOVEMBER",
+        description: "Politik, lingkungan hidup, hukum, dan ketenagakerjaan."
+      }
+    ]
+  );
+
+  // Native React + framer-motion (no framer runtime), IntersectionObserver, ResizeObserver, reduced-motion
+  assert.match(stepSrc, /from "framer-motion"/);
+  assert.doesNotMatch(stepSrc, /from "framer"/);
+  assert.match(stepSrc, /IntersectionObserver/);
+  assert.match(stepSrc, /ResizeObserver/);
+  assert.match(stepSrc, /usePrefersReducedMotion/);
+  assert.match(stepSrc, /scaleX:\s*displayedProgress/);
+  assert.match(stepSrc, /scaleY:\s*displayedProgress/);
+  assert.match(stepSrc, /overflow-x-clip/);
+  assert.doesNotMatch(stepSrc, /onClick|onMouseEnter|tooltip/i);
 });
 
 

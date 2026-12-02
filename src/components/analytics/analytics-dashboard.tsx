@@ -14,7 +14,6 @@ import {
   Layers,
   Leaf,
   RefreshCw,
-  Scale,
   ShieldAlert,
   Target,
   Users
@@ -30,6 +29,7 @@ import {
   type AnalyticsInfographicsData
 } from "@/lib/analytics-ui";
 import { MonthlyTrendChart } from "@/components/analytics/analytics-charts";
+import { IssueStepProgress } from "@/components/analytics/issue-step-progress";
 import {
   AnalyticsApiError,
   fetchAuthMeWithCache,
@@ -87,7 +87,6 @@ function formatDatasetPeriodLabel(
   return fallbackYear;
 }
 
-const TIMELINE_ICONS = [Calendar, Scale, Users, Leaf] as const;
 const MONITORING_ICONS = [Building2, HardHat, Layers, Leaf, Users] as const;
 
 export function AnalyticsDashboard() {
@@ -609,7 +608,7 @@ export function AnalyticsDashboard() {
           </div>
 
           {/* F. Issue Characteristics Timeline */}
-          <div className="rounded-2xl border border-sky-500/25 bg-[#091326]/95 p-5 space-y-4">
+          <div className="rounded-2xl border border-sky-500/25 bg-[#091326]/95 p-5 space-y-5">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-sky-400 shrink-0" />
               <h2 className="text-xs font-bold uppercase tracking-wider text-white">
@@ -617,40 +616,9 @@ export function AnalyticsDashboard() {
               </h2>
             </div>
 
-            {/* Horizontal timeline connector line */}
-            <div className="relative hidden lg:grid lg:grid-cols-4 gap-3.5 pt-1">
-              <div
-                aria-hidden="true"
-                className="absolute left-[12.5%] right-[12.5%] top-2.5 h-0.5 bg-sky-500/40"
-              />
-              {OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics.map((item) => (
-                <div key={item.period} className="relative flex justify-center">
-                  <span className="h-3 w-3 rounded-full bg-sky-400 ring-4 ring-[#091326]" />
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics.map((item, idx) => {
-                const IconComp = TIMELINE_ICONS[idx % TIMELINE_ICONS.length];
-                return (
-                  <div
-                    key={item.period}
-                    className="rounded-xl border border-sky-500/20 bg-slate-950/60 p-4 space-y-2"
-                  >
-                    <div className="flex items-start gap-2">
-                      <IconComp className="w-4 h-4 text-sky-400 mt-0.5 shrink-0" />
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300 leading-snug">
-                        {item.period}
-                      </p>
-                    </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+            <IssueStepProgress
+              steps={OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics}
+            />
           </div>
 
           {/* G. Conclusion and Monitoring */}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import type { TwelveMonthPoint } from "@/lib/analytics-ui";
 
 interface MonthlyTrendChartProps {
@@ -14,7 +14,6 @@ export function MonthlyTrendChart({
   wave1PeakMonths = [],
   wave2PeakMonths = []
 }: MonthlyTrendChartProps) {
-  const [hovered, setHovered] = useState<TwelveMonthPoint | null>(null);
   const maxEvents = Math.max(1, ...series.map((p) => p.distinctEvents));
 
   const chartHeight = 224;
@@ -92,20 +91,9 @@ export function MonthlyTrendChart({
               <g
                 key={point.monthNumber}
                 tabIndex={0}
-                onMouseEnter={() => setHovered(point)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(point)}
-                onBlur={() => setHovered(null)}
-                className="cursor-pointer focus:outline-none"
+                aria-label={`${point.fullLabel}: ${point.distinctEvents} kejadian`}
+                className="focus:outline-none"
               >
-                {/* Invisible hit area for easier hover on zero-event months */}
-                <rect
-                  x={padLeft + slotWidth * index}
-                  y={padTop}
-                  width={slotWidth}
-                  height={plotHeight + padBottom}
-                  fill="transparent"
-                />
                 {waveBadgeLabel && (
                   <g>
                     <rect
@@ -135,7 +123,6 @@ export function MonthlyTrendChart({
                   height={barH}
                   rx={4}
                   fill={fill}
-                  opacity={hovered && hovered.monthNumber !== point.monthNumber ? 0.65 : 1}
                 />
                 <text
                   x={xCenter}
@@ -172,30 +159,6 @@ export function MonthlyTrendChart({
           })}
         </svg>
       </div>
-
-      {hovered && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/80 bg-slate-950/90 px-3 py-2 text-xs text-slate-200">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-white">{hovered.fullLabel}</span>
-            {hovered.isPeak && (
-              <span className="rounded bg-sky-500/20 border border-sky-500/40 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-                Puncak Aktivitas
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-4 font-mono text-slate-300">
-            <span>
-              Kejadian Unik: <strong className="text-white">{hovered.distinctEvents}</strong>
-            </span>
-            <span>
-              Baris Aliansi: <strong className="text-slate-200">{hovered.allianceRows}</strong>
-            </span>
-            <span>
-              Butir Isu: <strong className="text-slate-200">{hovered.issueDetails}</strong>
-            </span>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
