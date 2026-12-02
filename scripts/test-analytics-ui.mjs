@@ -113,13 +113,21 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
   assert.match(dashboardSrc, /href="\/analytics\/manage"/);
   assert.match(dashboardSrc, /Manajemen Dataset/);
   assert.equal((dashboardSrc.match(/<h1\b/g) ?? []).length, 1);
-  assert.match(dashboardSrc, /<h1[^>]*>[\s\S]*?ANALISIS DINAMIKA UNJUK RASA TAHUN 2026[\s\S]*?<\/h1>/);
-  assert.match(dashboardSrc, /<h2[^>]*>[\s\S]*?OFFICIAL_UNRAS_2026_NARRATIVE\.mainTheme[\s\S]*?<\/h2>/);
+  assert.match(dashboardSrc, /ANALYTICAL INTELLIGENCE/);
+  assert.match(dashboardSrc, /<h1[^>]*>[\s\S]*?ANALISIS DINAMIKA UNJUK RASA 2026[\s\S]*?<\/h1>/);
+  assert.match(dashboardSrc, /TREN KEJADIAN TEREALISASI/);
+  assert.match(dashboardSrc, /KARAKTERISTIK ALIANSI/);
+  assert.match(dashboardSrc, /DISTRIBUSI ISU/);
+  assert.match(dashboardSrc, /Jumlah detail isu, bukan jumlah kejadian unik/);
+  assert.match(dashboardSrc, /PERGESERAN KARAKTERISTIK ISU/);
+  assert.match(dashboardSrc, /KESIMPULAN ANALISIS/);
+  assert.match(dashboardSrc, /ARAH PEMANTAUAN/);
+  assert.match(dashboardSrc, /Sumber: Data kejadian unjuk rasa terealisasi,/);
   assert.doesNotMatch(dashboardSrc, /supabase\.from\(|createSupabaseBrowserClient/);
-  // Technical/administrative content must NOT exist on executive /analytics page
+  // Technical/administrative content & KPI cards must NOT exist on executive /analytics page
   assert.doesNotMatch(
     dashboardSrc,
-    /AnalyticsImportModal|Konfirmasi Rollback Publikasi|Record Sumber|excluded_by_status|unmatched_in_alliance|SHA-256/
+    /AnalyticsImportModal|Konfirmasi Rollback Publikasi|Record Sumber|excluded_by_status|unmatched_in_alliance|SHA-256|Total Kejadian UNRAS|Partisipasi Aliansi|Total Butir Isu/
   );
 
   assert.match(manageSrc, /new AbortController\(\)/);

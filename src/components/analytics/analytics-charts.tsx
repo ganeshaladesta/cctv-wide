@@ -5,17 +5,23 @@ import type { TwelveMonthPoint } from "@/lib/analytics-ui";
 
 interface MonthlyTrendChartProps {
   series: TwelveMonthPoint[];
+  wave1PeakMonths?: string[];
+  wave2PeakMonths?: string[];
 }
 
-export function MonthlyTrendChart({ series }: MonthlyTrendChartProps) {
+export function MonthlyTrendChart({
+  series,
+  wave1PeakMonths = [],
+  wave2PeakMonths = []
+}: MonthlyTrendChartProps) {
   const [hovered, setHovered] = useState<TwelveMonthPoint | null>(null);
   const maxEvents = Math.max(1, ...series.map((p) => p.distinctEvents));
 
-  const chartHeight = 200;
+  const chartHeight = 224;
   const chartWidth = 680;
   const padLeft = 36;
   const padRight = 12;
-  const padTop = 24;
+  const padTop = 36;
   const padBottom = 34;
   const plotWidth = chartWidth - padLeft - padRight;
   const plotHeight = chartHeight - padTop - padBottom;
@@ -63,12 +69,24 @@ export function MonthlyTrendChart({ series }: MonthlyTrendChartProps) {
             const rawBarH = (point.distinctEvents / maxEvents) * plotHeight;
             const barH = point.distinctEvents > 0 ? Math.max(6, rawBarH) : 2;
             const barY = padTop + plotHeight - barH;
+            const isWave1Peak =
+              point.distinctEvents > 0 && wave1PeakMonths.includes(point.fullLabel);
+            const isWave2Peak =
+              point.distinctEvents > 0 && wave2PeakMonths.includes(point.fullLabel);
+            const isHighlightedPeak = isWave1Peak || isWave2Peak || point.isPeak;
+            const waveBadgeLabel = isWave1Peak
+              ? "Puncak I"
+              : isWave2Peak
+                ? "Puncak II"
+                : null;
             const fill =
               point.distinctEvents === 0
-                ? "rgba(71, 85, 105, 0.45)"
-                : point.isPeak
-                  ? "#38bdf8"
-                  : "#3b82f6";
+                ? "rgba(71, 85, 105, 0.4)"
+                : isWave1Peak || isWave2Peak
+                  ? "#f59e0b"
+                  : point.isPeak
+                    ? "#38bdf8"
+                    : "#0ea5e9";
 
             return (
               <g
@@ -88,6 +106,28 @@ export function MonthlyTrendChart({ series }: MonthlyTrendChartProps) {
                   height={plotHeight + padBottom}
                   fill="transparent"
                 />
+                {waveBadgeLabel && (
+                  <g>
+                    <rect
+                      x={xCenter - 24}
+                      y={Math.max(2, barY - 34)}
+                      width={48}
+                      height={15}
+                      rx={7.5}
+                      fill="rgba(245, 158, 11, 0.16)"
+                      stroke="rgba(245, 158, 11, 0.7)"
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={xCenter}
+                      y={Math.max(12.5, barY - 23.5)}
+                      textAnchor="middle"
+                      className="fill-amber-300 text-[8.5px] font-semibold"
+                    >
+                      {waveBadgeLabel}
+                    </text>
+                  </g>
+                )}
                 <rect
                   x={barX}
                   y={barY}
@@ -104,9 +144,11 @@ export function MonthlyTrendChart({ series }: MonthlyTrendChartProps) {
                   className={`text-[10px] font-mono font-semibold ${
                     point.distinctEvents === 0
                       ? "fill-slate-500"
-                      : point.isPeak
-                        ? "fill-sky-300"
-                        : "fill-slate-200"
+                      : isWave1Peak || isWave2Peak
+                        ? "fill-amber-300"
+                        : isHighlightedPeak
+                          ? "fill-sky-300"
+                          : "fill-slate-200"
                   }`}
                 >
                   {point.distinctEvents}
@@ -116,7 +158,11 @@ export function MonthlyTrendChart({ series }: MonthlyTrendChartProps) {
                   y={chartHeight - 10}
                   textAnchor="middle"
                   className={`text-[10px] font-medium ${
-                    point.isPeak ? "fill-sky-300 font-semibold" : "fill-slate-400"
+                    isWave1Peak || isWave2Peak
+                      ? "fill-amber-300 font-semibold"
+                      : isHighlightedPeak
+                        ? "fill-sky-300 font-semibold"
+                        : "fill-slate-400"
                   }`}
                 >
                   {point.shortLabel}
