@@ -2,7 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Calendar, Leaf, Scale, Users } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 
 export interface IssueTimelineStep {
@@ -14,8 +14,6 @@ interface IssueStepProgressProps {
   steps: readonly IssueTimelineStep[];
   mobileAt?: number;
 }
-
-const TIMELINE_ICONS = [Calendar, Scale, Users, Leaf] as const;
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => {
@@ -182,7 +180,7 @@ export function IssueStepProgress({
       {/* Base Track */}
       <div
         aria-hidden="true"
-        className="rounded-full bg-slate-800/90"
+        className="z-0 rounded-full bg-slate-800"
         style={
           vertical
             ? {
@@ -205,7 +203,7 @@ export function IssueStepProgress({
       {/* Animated Cyan/Blue Progress Line */}
       <motion.div
         aria-hidden="true"
-        className="rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 shadow-[0_0_12px_rgba(56,189,248,0.45)]"
+        className="z-0 rounded-full bg-gradient-to-r from-sky-500 to-[#38BDF8]"
         initial={false}
         animate={
           vertical
@@ -239,7 +237,6 @@ export function IssueStepProgress({
       />
 
       {steps.map((item, idx) => {
-        const IconComp = TIMELINE_ICONS[idx % TIMELINE_ICONS.length];
         const done = idx <= displayedCompleted;
 
         const nodeElement = (
@@ -247,26 +244,22 @@ export function IssueStepProgress({
             ref={(el) => {
               nodeRefs.current[idx] = el;
             }}
+            data-testid={`timeline-node-${idx}`}
             initial={false}
             animate={{
-              backgroundColor: done ? "rgba(14, 165, 233, 0.2)" : "rgba(15, 23, 42, 0.95)",
-              borderColor: done ? "rgba(56, 189, 248, 0.9)" : "rgba(51, 65, 85, 0.9)"
+              boxShadow: done
+                ? "0 0 12px rgba(56, 189, 248, 0.35)"
+                : "0 0 0px rgba(56, 189, 248, 0)"
             }}
             transition={
               prefersReducedMotion
                 ? { duration: 0 }
                 : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
             }
-            className={`relative z-[1] flex items-center justify-center rounded-xl border-2 shrink-0 ${
-              done ? "shadow-[0_0_14px_rgba(56,189,248,0.3)]" : ""
-            }`}
+            className="relative z-10 flex items-center justify-center rounded-xl border-2 border-[#38BDF8] bg-[#0B1728] shrink-0"
             style={{ width: nodeSize, height: nodeSize }}
           >
-            <IconComp
-              className={`w-4 h-4 transition-colors ${
-                done ? "text-cyan-300" : "text-slate-500"
-              }`}
-            />
+            <CalendarDays className="w-4 h-4 text-[#38BDF8] opacity-100" />
           </motion.div>
         );
 

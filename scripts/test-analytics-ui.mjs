@@ -473,6 +473,12 @@ test("10. IssueStepProgress preserves 4 editorial periods, IntersectionObserver,
   assert.match(stepSrc, /scaleX:\s*displayedProgress/);
   assert.match(stepSrc, /scaleY:\s*displayedProgress/);
   assert.match(stepSrc, /overflow-x-clip/);
+  assert.match(stepSrc, /CalendarDays/);
+  assert.doesNotMatch(stepSrc, /TIMELINE_ICONS|Scale|Leaf|Users/);
+  assert.match(stepSrc, /bg-\[#0B1728\]/);
+  assert.match(stepSrc, /border-\[#38BDF8\]/);
+  assert.match(stepSrc, /text-\[#38BDF8\]/);
+  assert.match(stepSrc, /z-10/);
   assert.doesNotMatch(stepSrc, /onClick|onMouseEnter|tooltip/i);
 });
 
