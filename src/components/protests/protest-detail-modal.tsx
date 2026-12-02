@@ -22,8 +22,10 @@ import {
   RefreshCw,
   Edit3,
   Grid,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from "lucide-react";
+import { linkCameraConcurrently, mergeLinkedCamera } from "@/lib/camera-linking";
 import {
   ProtestEvent,
   ProtestOperatorReport,
@@ -80,6 +82,9 @@ export function ProtestDetailModal({
   const [statusHistory, setStatusHistory] = useState<ProtestStatusHistory[]>([]);
   const [cameraLinks, setCameraLinks] = useState<ProtestCameraLink[]>([]);
   const [nearbyCameras, setNearbyCameras] = useState<any[]>([]);
+  const [linkingCameraIds, setLinkingCameraIds] = useState<Set<string>>(() => new Set());
+  const linkingCameraIdsRef = useRef<Set<string>>(new Set());
+  const [cameraLinkError, setCameraLinkError] = useState<{ cameraId: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -493,23 +498,40 @@ export function ProtestDetailModal({
     }
   };
 
-  // Link Camera
-  const handleLinkCamera = async (cameraId: string) => {
-    try {
-      const res = await fetch(`/api/protests/${protestId}/cameras`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ camera_id: cameraId })
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal menautkan CCTV.");
-
-      await fetchDetail(protestId);
-      notifyUpdated();
-    } catch (err: any) {
-      alert(err.message);
-    }
+  // Link Camera (independent per-camera concurrent requests)
+  const handleLinkCamera = (cameraId: string) => {
+    setCameraLinkError((prev) => (prev?.cameraId === cameraId ? null : prev));
+    void linkCameraConcurrently({
+      protestId,
+      cameraId,
+      inFlightRef: linkingCameraIdsRef,
+      setLinkingCameraIds,
+      requestLink: async (pId, cId) => {
+        const res = await fetch(`/api/protests/${pId}/cameras`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ camera_id: cId })
+        });
+        const json = await res.json();
+        if (!res.ok || !json.data) {
+          throw new Error(json.error || "Gagal menautkan CCTV.");
+        }
+        return json.data as ProtestCameraLink;
+      },
+      onSuccess: (createdLink) => {
+        setCameraLinks((prev) => mergeLinkedCamera(prev, createdLink));
+        setSaveToast({
+          title: "Kamera CCTV berhasil ditautkan",
+          syncStatusText: createdLink.camera_name || cameraId,
+          variant: "success"
+        });
+        notifyUpdated();
+      },
+      onError: (failedCameraId, message) => {
+        setCameraLinkError({ cameraId: failedCameraId, message });
+      }
+    });
   };
 
   // Unlink Camera
@@ -1495,6 +1517,25 @@ export function ProtestDetailModal({
                       </span>
                     </div>
 
+                    {cameraLinkError && (
+                      <div
+                        role="alert"
+                        className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-xs text-rose-200"
+                      >
+                        <span>
+                          Gagal menautkan kamera <strong className="font-mono">{cameraLinkError.cameraId}</strong>: {cameraLinkError.message}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCameraLinkError(null)}
+                          className="text-rose-300 hover:text-white shrink-0"
+                          aria-label="Tutup pesan error tautan kamera"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+
                     {!eventData.has_coordinates ? (
                       <div className="p-4 text-center text-xs text-amber-400 bg-amber-500/10 rounded-xl border border-amber-500/30">
                         Aksi ini belum memiliki koordinat GPS tervalidasi. Silakan isi koordinat di tab Ringkasan untuk mengaktifkan rekomendasi spasial otomatis.
@@ -1513,6 +1554,7 @@ export function ProtestDetailModal({
                           const camDist = item.distance_meters ?? cam.distance_meters ?? 0;
                           const camStatus = cam.status || item.status || "ONLINE";
                           const isAlreadyLinked = cameraLinks.some((l) => l.camera_id === camId);
+                          const isLinkingThisCamera = Boolean(camId && linkingCameraIds.has(camId));
 
                           return (
                             <div
@@ -1559,10 +1601,20 @@ export function ProtestDetailModal({
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => handleLinkCamera(camId)}
-                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors flex items-center gap-1 cursor-pointer"
+                                    disabled={!camId || isLinkingThisCamera}
+                                    data-testid={`link-camera-btn-${camId}`}
+                                    onClick={() => camId && handleLinkCamera(camId)}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white transition-colors flex items-center gap-1 cursor-pointer"
                                   >
-                                    <LinkIcon className="w-3 h-3" /> Tautkan
+                                    {isLinkingThisCamera ? (
+                                      <>
+                                        <Loader2 className="w-3 h-3 animate-spin" /> Menautkan...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <LinkIcon className="w-3 h-3" /> Tautkan
+                                      </>
+                                    )}
                                   </button>
                                 )}
                               </div>
