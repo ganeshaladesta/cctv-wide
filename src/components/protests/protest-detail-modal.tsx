@@ -49,6 +49,12 @@ import {
   isTerminalSyncStatus,
   SYNC_STATUS_POLL_INTERVAL_MS
 } from "@/lib/sync-status-poller";
+import { usePrefersReducedMotion } from "@/lib/hooks";
+import {
+  executeGuardedProtestFetch,
+  isStaleProtestContext
+} from "@/lib/protest-detail-state";
+import { ProtestDetailSkeleton } from "./protest-detail-skeleton";
 
 const ProtestLocationPicker = dynamic(
   () => import("./protest-location-picker").then((mod) => mod.ProtestLocationPicker),
@@ -139,34 +145,114 @@ export function ProtestDetailModal({
   const [activePlayerMode, setActivePlayerMode] = useState<UnrasPlayerMode>("none");
   const [selectedSingleCamera, setSelectedSingleCamera] = useState<Camera | null>(null);
 
-  const fetchDetail = async (id: string) => {
-    setLoading(true);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const mountedRef = useRef(true);
+  const activeProtestIdRef = useRef<string | null>(isOpen && protestId ? protestId : null);
+  activeProtestIdRef.current = isOpen && protestId ? protestId : null;
+  const detailSeqRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+
+  const resetProtestScopedState = useCallback((nextLoading: boolean) => {
+    setEventData(null);
+    setReports([]);
+    setStatusHistory([]);
+    setCameraLinks([]);
+    setNearbyCameras([]);
+    setLinkingCameraIds(new Set());
+    linkingCameraIdsRef.current.clear();
+    setCameraLinkError(null);
     setError(null);
-    try {
-      const res = await fetch(`/api/protests/${id}`);
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Gagal memuat detail aksi unjuk rasa.");
+    setCopied(false);
+    setReportContent("");
+    setReportCrowd("");
+    setSubmittingReport(false);
+    setStatusReason("");
+    setSubmittingStatus(false);
+    setEditorialText("");
+    setGeneratingEditorial(false);
+    setSavingEditorial(false);
+    setSummaryText("");
+    setActualCrowd("");
+    setLatInput("");
+    setLngInput("");
+    setIsPickerOpen(false);
+    setIsEditModalOpen(false);
+    setSavingSummary(false);
+    setSyncInfo(null);
+    setRetryingSync(false);
+    setSaveError(null);
+    setActivePlayerMode("none");
+    setSelectedSingleCamera(null);
+    setLoading(nextLoading);
+  }, []);
+
+  const fetchDetail = useCallback(async (id: string) => {
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const reqSeq = ++detailSeqRef.current;
+
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: reqSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: id,
+        currentProtestId: activeProtestIdRef.current,
+        aborted: controller.signal.aborted
+      });
+
+    await executeGuardedProtestFetch<any>({
+      protestId: id,
+      requestSeq: reqSeq,
+      signal: controller.signal,
+      isCurrent,
+      fetcher: async (targetId, signal) => {
+        const res = await fetch(`/api/protests/${targetId}`, { signal });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "Gagal memuat detail aksi unjuk rasa.");
+        }
+        return json.data;
+      },
+      onStart: () => {
+        setLoading(true);
+        setError(null);
+      },
+      onSuccess: (data) => {
+        const p: ProtestEvent = data;
+        setEventData(p);
+        setReports(data.reports || []);
+        setStatusHistory(data.status_history || []);
+        setCameraLinks(data.camera_links || []);
+        setNearbyCameras(data.nearby_recommendations || []);
+
+        setEditorialText(p.editorial_final || p.editorial_draft || "");
+        setSummaryText(p.situation_summary || "");
+        setActualCrowd(
+          p.actual_crowd_size !== null && p.actual_crowd_size !== undefined
+            ? String(p.actual_crowd_size)
+            : ""
+        );
+        setLatInput(
+          p.validated_lat !== null && p.validated_lat !== undefined
+            ? String(p.validated_lat)
+            : ""
+        );
+        setLngInput(
+          p.validated_lng !== null && p.validated_lng !== undefined
+            ? String(p.validated_lng)
+            : ""
+        );
+      },
+      onError: (msg) => {
+        setError(msg);
+      },
+      onFinally: () => {
+        setLoading(false);
       }
-
-      const p: ProtestEvent = json.data;
-      setEventData(p);
-      setReports(json.data.reports || []);
-      setStatusHistory(json.data.status_history || []);
-      setCameraLinks(json.data.camera_links || []);
-      setNearbyCameras(json.data.nearby_recommendations || []);
-
-      setEditorialText(p.editorial_final || p.editorial_draft || "");
-      setSummaryText(p.situation_summary || "");
-      setActualCrowd(p.actual_crowd_size !== null && p.actual_crowd_size !== undefined ? String(p.actual_crowd_size) : "");
-      setLatInput(p.validated_lat !== null && p.validated_lat !== undefined ? String(p.validated_lat) : "");
-      setLngInput(p.validated_lng !== null && p.validated_lng !== undefined ? String(p.validated_lng) : "");
-    } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan saat memuat data.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    });
+  }, []);
 
   const notifyUpdated = () => {
     onUpdated?.();
@@ -229,8 +315,13 @@ export function ProtestDetailModal({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     setMounted(true);
-    return () => setMounted(false);
+    return () => {
+      mountedRef.current = false;
+      detailAbortRef.current?.abort();
+      setMounted(false);
+    };
   }, []);
 
   useEffect(() => {
@@ -274,14 +365,26 @@ export function ProtestDetailModal({
   const fetchSyncStatus = useCallback(async (id: string) => {
     if (syncPollInFlightRef.current) return null;
     syncPollInFlightRef.current = true;
+    const reqSeq = detailSeqRef.current;
     try {
       const { ok, json } = await fetchSyncStatusDeduped(id);
+      if (
+        isStaleProtestContext({
+          mounted: mountedRef.current,
+          requestSeq: reqSeq,
+          currentSeq: detailSeqRef.current,
+          requestProtestId: id,
+          currentProtestId: activeProtestIdRef.current
+        })
+      ) {
+        return null;
+      }
       if (ok && json.success && json.data) {
         setSyncInfo(json.data);
         // Update local status_sumber badge ONLY after Excel confirms outbound sync success
         if (json.data.status === "success" && json.data.status_sumber) {
           setEventData((prev) =>
-            prev ? { ...prev, status_sumber: json.data.status_sumber } : prev
+            prev && prev.id === id ? { ...prev, status_sumber: json.data.status_sumber } : prev
           );
         }
         return json.data.status as OutboundSyncInfo["status"];
@@ -327,16 +430,27 @@ export function ProtestDetailModal({
     }
   };
 
-  // Initial load on modal open or record change (one-shot fetch, no unconditional interval)
+  // Instant reset + guarded fetch on modal open / protestId change / close
   useEffect(() => {
-    if (isOpen && protestId) {
-      setActiveTab("ringkasan");
-      setSaveError(null);
-      syncPollInFlightRef.current = false;
-      fetchDetail(protestId);
-      fetchSyncStatus(protestId);
+    activeProtestIdRef.current = isOpen && protestId ? protestId : null;
+    syncPollInFlightRef.current = false;
+
+    if (!isOpen || !protestId) {
+      detailAbortRef.current?.abort();
+      detailSeqRef.current += 1;
+      resetProtestScopedState(false);
+      return;
     }
-  }, [isOpen, protestId, fetchSyncStatus]);
+
+    setActiveTab("ringkasan");
+    resetProtestScopedState(true);
+    void fetchDetail(protestId);
+    void fetchSyncStatus(protestId);
+
+    return () => {
+      detailAbortRef.current?.abort();
+    };
+  }, [isOpen, protestId, fetchDetail, fetchSyncStatus, resetProtestScopedState]);
 
   // Poll sync-status ONLY while a job is genuinely pending or processing, and pause when tab is hidden
   const currentSyncStatus = syncInfo?.status;
@@ -441,10 +555,21 @@ export function ProtestDetailModal({
   // Add Situational Report
   const handleAddReport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reportContent.trim()) return;
+    if (!reportContent.trim() || !protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     setSubmittingReport(true);
     try {
-      const res = await fetch(`/api/protests/${protestId}/reports`, {
+      const res = await fetch(`/api/protests/${targetProtestId}/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -455,26 +580,39 @@ export function ProtestDetailModal({
         })
       });
       const json = await res.json();
+      if (!isCurrent()) return;
       if (!res.ok) throw new Error(json.error || "Gagal mengirim laporan.");
 
       setReportContent("");
       setReportCrowd("");
-      await fetchDetail(protestId);
+      await fetchDetail(targetProtestId);
       notifyUpdated();
     } catch (err: any) {
-      alert(err.message);
+      if (isCurrent()) alert(err.message);
     } finally {
-      setSubmittingReport(false);
+      if (isCurrent()) setSubmittingReport(false);
     }
   };
 
   // Status Change
   const handleTransitionStatus = async (toStatus: ProtestStatus) => {
+    if (!protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     const effectiveReason = statusReason.trim() || `Perubahan status operasional menjadi ${toStatus.toUpperCase()}`;
     setSubmittingStatus(true);
     setSaveError(null);
     try {
-      const res = await fetch(`/api/protests/${protestId}/status`, {
+      const res = await fetch(`/api/protests/${targetProtestId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -484,6 +622,7 @@ export function ProtestDetailModal({
         })
       });
       const json = await res.json();
+      if (!isCurrent()) return;
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Gagal mengubah status.");
       }
@@ -492,20 +631,36 @@ export function ProtestDetailModal({
       handleDurableSaveAccepted(json.data, json.outbound_sync);
     } catch (err: any) {
       // Keep modal open and preserve user input when SCC persistence fails
-      setSaveError(err.message || "Gagal mengubah status.");
+      if (isCurrent()) setSaveError(err.message || "Gagal mengubah status.");
     } finally {
-      setSubmittingStatus(false);
+      if (isCurrent()) setSubmittingStatus(false);
     }
   };
 
-  // Link Camera (independent per-camera concurrent requests)
+  // Link Camera (independent per-camera concurrent requests, guarded by protestId + seq)
   const handleLinkCamera = (cameraId: string) => {
+    if (!protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     setCameraLinkError((prev) => (prev?.cameraId === cameraId ? null : prev));
     void linkCameraConcurrently({
-      protestId,
+      protestId: targetProtestId,
       cameraId,
       inFlightRef: linkingCameraIdsRef,
-      setLinkingCameraIds,
+      setLinkingCameraIds: (updater) => {
+        if (isCurrent()) {
+          setLinkingCameraIds(updater);
+        }
+      },
       requestLink: async (pId, cId) => {
         const res = await fetch(`/api/protests/${pId}/cameras`, {
           method: "POST",
@@ -520,6 +675,7 @@ export function ProtestDetailModal({
         return json.data as ProtestCameraLink;
       },
       onSuccess: (createdLink) => {
+        if (!isCurrent()) return;
         setCameraLinks((prev) => mergeLinkedCamera(prev, createdLink));
         setSaveToast({
           title: "Kamera CCTV berhasil ditautkan",
@@ -529,6 +685,7 @@ export function ProtestDetailModal({
         notifyUpdated();
       },
       onError: (failedCameraId, message) => {
+        if (!isCurrent()) return;
         setCameraLinkError({ cameraId: failedCameraId, message });
       }
     });
@@ -536,18 +693,31 @@ export function ProtestDetailModal({
 
   // Unlink Camera
   const handleUnlinkCamera = async (cameraId: string) => {
+    if (!protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     try {
-      const res = await fetch(`/api/protests/${protestId}/cameras?camera_id=${encodeURIComponent(cameraId)}`, {
+      const res = await fetch(`/api/protests/${targetProtestId}/cameras?camera_id=${encodeURIComponent(cameraId)}`, {
         method: "DELETE",
         credentials: "same-origin"
       });
       const json = await res.json();
+      if (!isCurrent()) return;
       if (!res.ok) throw new Error(json.error || "Gagal mencabut tautan.");
 
-      await fetchDetail(protestId);
+      await fetchDetail(targetProtestId);
       notifyUpdated();
     } catch (err: any) {
-      alert(err.message);
+      if (isCurrent()) alert(err.message);
     }
   };
 
@@ -565,28 +735,53 @@ export function ProtestDetailModal({
 
   // Generate Editorial Text
   const handleGenerateEditorial = async () => {
+    if (!protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     setGeneratingEditorial(true);
     try {
-      const res = await fetch(`/api/protests/${protestId}/editorial`, {
+      const res = await fetch(`/api/protests/${targetProtestId}/editorial`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin"
       });
       const json = await res.json();
+      if (!isCurrent()) return;
       if (!res.ok) throw new Error(json.error || "Gagal generate editorial.");
 
       setEditorialText(json.draft);
-      await fetchDetail(protestId);
+      await fetchDetail(targetProtestId);
       notifyUpdated();
     } catch (err: any) {
-      alert(err.message);
+      if (isCurrent()) alert(err.message);
     } finally {
-      setGeneratingEditorial(false);
+      if (isCurrent()) setGeneratingEditorial(false);
     }
   };
 
   // Save Editorial Text
   const handleSaveEditorial = async (isFinal: boolean = false) => {
+    if (!protestId) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     setSavingEditorial(true);
     setSaveError(null);
     try {
@@ -594,13 +789,14 @@ export function ProtestDetailModal({
         ? { editorial_final: editorialText }
         : { editorial_draft: editorialText };
 
-      const res = await fetch(`/api/protests/${protestId}`, {
+      const res = await fetch(`/api/protests/${targetProtestId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify(payload)
       });
       const json = await res.json();
+      if (!isCurrent()) return;
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Gagal menyimpan teks editorial.");
       }
@@ -608,20 +804,31 @@ export function ProtestDetailModal({
       handleDurableSaveAccepted(json.data, json.outbound_sync);
     } catch (err: any) {
       // Keep modal open and preserve user input when SCC persistence fails
-      setSaveError(err.message || "Gagal menyimpan teks editorial.");
+      if (isCurrent()) setSaveError(err.message || "Gagal menyimpan teks editorial.");
     } finally {
-      setSavingEditorial(false);
+      if (isCurrent()) setSavingEditorial(false);
     }
   };
 
   // Save Summary & Coordinates
   const handleSaveSummary = async () => {
     if (!protestId || savingSummary) return;
+    const targetProtestId = protestId;
+    const targetSeq = detailSeqRef.current;
+    const isCurrent = () =>
+      !isStaleProtestContext({
+        mounted: mountedRef.current,
+        requestSeq: targetSeq,
+        currentSeq: detailSeqRef.current,
+        requestProtestId: targetProtestId,
+        currentProtestId: activeProtestIdRef.current
+      });
+
     setSavingSummary(true);
     setSaveError(null);
     try {
       await executeProtestSummarySave({
-        protestId,
+        protestId: targetProtestId,
         input: {
           situation_summary: summaryText,
           actual_crowd_size: actualCrowd,
@@ -629,12 +836,14 @@ export function ProtestDetailModal({
           validated_lng: lngInput
         },
         onSuccess: (updated, outboundSync) => {
+          if (!isCurrent()) return;
           if (updated) {
             setEventData(updated);
           }
           handleDurableSaveAccepted(updated, outboundSync);
         },
         onError: (errMsg) => {
+          if (!isCurrent()) return;
           // Keep modal open and preserve user input when validation or persistence fails
           setSaveError(errMsg);
           setSaveToast({
@@ -647,7 +856,7 @@ export function ProtestDetailModal({
         }
       });
     } finally {
-      setSavingSummary(false);
+      if (isCurrent()) setSavingSummary(false);
     }
   };
 
@@ -657,6 +866,9 @@ export function ProtestDetailModal({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const activeEvent = eventData && eventData.id === protestId ? eventData : null;
+  const isDetailLoading = loading || (!error && !activeEvent);
 
   const modalContent = (
     <div
@@ -705,29 +917,29 @@ export function ProtestDetailModal({
             {/* Left Container: Stacked badge row + full-width title/subtitle so title never collapses into a 1-char sliver */}
             <div className="flex flex-col gap-1.5 min-w-0 flex-1 overflow-hidden">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {eventData?.status_sumber && (
+                {activeEvent?.status_sumber && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider shrink-0 whitespace-nowrap bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                    Sumber Excel: {eventData.status_sumber}
+                    Sumber Excel: {activeEvent.status_sumber}
                   </span>
                 )}
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider shrink-0 whitespace-nowrap ${
-                    eventData?.status === "ongoing"
+                    activeEvent?.status === "ongoing"
                       ? "bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse"
-                      : eventData?.status === "scheduled"
+                      : activeEvent?.status === "scheduled"
                       ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                      : eventData?.status === "monitoring"
+                      : activeEvent?.status === "monitoring"
                       ? "bg-purple-500/20 text-purple-400 border border-purple-500/40"
-                      : eventData?.status === "completed"
+                      : activeEvent?.status === "completed"
                       ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/50"
                       : "bg-slate-500/20 text-slate-300 border border-slate-500/40"
                   }`}
                 >
-                  Operator: {eventData?.status || "Loading..."}
+                  Operator: {activeEvent?.status || "Memuat..."}
                 </span>
 
                 {/* Outbound Sync Status Badge */}
-                {syncInfo?.status === "pending" && (
+                {activeEvent && syncInfo?.status === "pending" && (
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                     title="Antrean pengiriman ke Excel Table3"
@@ -736,7 +948,7 @@ export function ProtestDetailModal({
                     <span>Menunggu sinkronisasi Excel</span>
                   </span>
                 )}
-                {syncInfo?.status === "processing" && (
+                {activeEvent && syncInfo?.status === "processing" && (
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                     title="Pekerja latar belakang sedang mengirim ke Power Automate"
@@ -745,7 +957,7 @@ export function ProtestDetailModal({
                     <span>Sedang menyinkronkan Excel</span>
                   </span>
                 )}
-                {syncInfo?.status === "success" && (
+                {activeEvent && syncInfo?.status === "success" && (
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                     title="Excel Table3 berhasil diperbarui"
@@ -754,7 +966,7 @@ export function ProtestDetailModal({
                     <span>Excel berhasil diperbarui</span>
                   </span>
                 )}
-                {syncInfo?.status === "failed" && (
+                {activeEvent && syncInfo?.status === "failed" && (
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                     title={syncInfo.last_error || "Sinkronisasi gagal"}
@@ -767,11 +979,19 @@ export function ProtestDetailModal({
 
               <div className="min-w-0 w-full">
                 <h2 id="unras-detail-title" className="text-sm sm:text-base font-bold text-white truncate">
-                  {eventData?.isu_tuntutan || "Memuat Aksi Unjuk Rasa..."}
+                  {activeEvent?.isu_tuntutan || "Memuat Aksi Unjuk Rasa..."}
                 </h2>
-                <p className="text-[11px] text-[#98A4B8] truncate mt-0.5">
-                  {eventData?.kode_unras} • {eventData?.tanggal} • {eventData?.lokasi}
-                </p>
+                {activeEvent ? (
+                  <p className="text-[11px] text-[#98A4B8] truncate mt-0.5">
+                    {activeEvent.kode_unras} • {activeEvent.tanggal} • {activeEvent.lokasi}
+                  </p>
+                ) : (
+                  <div
+                    className={`h-3 w-56 rounded bg-slate-800/70 mt-1.5 ${
+                      prefersReducedMotion ? "" : "animate-pulse"
+                    }`}
+                  />
+                )}
               </div>
             </div>
 
@@ -779,8 +999,9 @@ export function ProtestDetailModal({
             <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
               <button
                 type="button"
+                disabled={isDetailLoading || !activeEvent}
                 onClick={() => setIsEditModalOpen(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600 hover:text-white transition-all cursor-pointer shadow-sm"
+                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer shadow-sm"
                 title="Edit Data Unras Lengkap (C:AC)"
               >
                 <Edit3 className="w-3.5 h-3.5 shrink-0" />
@@ -858,12 +1079,12 @@ export function ProtestDetailModal({
 
         {/* Tab Content Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {loading ? (
-            <div className="py-16 text-center">
-              <div className="w-8 h-8 border-2 border-blue-500 border-t-white rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs text-[#98A4B8]">Memuat informasi unjuk rasa...</p>
-            </div>
-          ) : error || !eventData ? (
+          {isDetailLoading ? (
+            <ProtestDetailSkeleton
+              activeTab={activeTab}
+              reducedMotion={prefersReducedMotion}
+            />
+          ) : error || !eventData || !activeEvent ? (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
               {error || "Data tidak ditemukan"}
             </div>
