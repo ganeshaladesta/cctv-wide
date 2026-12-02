@@ -116,7 +116,14 @@ function makeIssue(overrides = {}) {
 }
 
 function csvRow(values) {
-  return values.map((v) => String(v ?? "")).join(",");
+  return values
+    .map((v) => {
+      const s = String(v ?? "");
+      return s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")
+        ? `"${s.replaceAll('"', '""')}"`
+        : s;
+    })
+    .join(",");
 }
 
 function buildAllianceCsv(rows) {
@@ -384,4 +391,99 @@ test("13-14. Status mapping mismatch blocks publication, and rollback restores o
     cleanup();
   }
 });
+
+test("15. Verified U0118 maps Realisasi=Terealisasi across Aliansi and 3 Isu rows without status conflict or issue text leakage", async () => {
+  const { validateAnalyticsCsvPair } = await import("../src/lib/analytics-csv-parser.ts");
+
+  const u0118Alliance = buildAllianceCsv([
+    {
+      "ID UNRAS": "U0118",
+      "KATEGORI ALIANSI": "Mahasiswa/Pelajar",
+      "ISU YANG DIANGKAT": "Ekonomi, harga kebutuhan pokok & BBM; Politik, pemilu & demokrasi; Hukum, korupsi & penegakan keadilan",
+      "Tuntutan": "a. Usut tuntas pelanggaran HAM\nc. Wujudkan pendidikan yang demokrasi dan ilmiah, tegakkan reformasi hukum, berantas KKN, Tolak Dwifungsi TNI/POLRI",
+      "Tahun": "2023",
+      "Urutan Bulan": "10",
+      "Bulan": "Oktober",
+      "ISO": "2023-10-26T10:00:00",
+      "Tanggal Kejadian": "26-Oct-2023",
+      "Realisasi": "Terealisasi"
+    }
+  ]);
+
+  const u0118Issue = buildIssueCsv([
+    {
+      "ID DETAIL ISU": "U0118-I01",
+      "ID UNRAS": "U0118",
+      "Urutan Tuntutan": "1",
+      "Butir Tuntutan": "1. Turunkan harga bahan pokok",
+      "Kategori Isu": "Ekonomi, harga kebutuhan pokok & BBM",
+      "ISO": "2023-10-26T10:00:00",
+      "Realisasi": "Terealisasi",
+      "Kategori Aliansi": "Mahasiswa/Pelajar"
+    },
+    {
+      "ID DETAIL ISU": "U0118-I02",
+      "ID UNRAS": "U0118",
+      "Urutan Tuntutan": "2",
+      "Butir Tuntutan": "2. Tolak Dwifungsi TNI/POLRI",
+      "Kategori Isu": "Politik, pemilu & demokrasi",
+      "ISO": "2023-10-26T10:00:00",
+      "Realisasi": "Terealisasi",
+      "Kategori Aliansi": "Mahasiswa/Pelajar"
+    },
+    {
+      "ID DETAIL ISU": "U0118-I03",
+      "ID UNRAS": "U0118",
+      "Urutan Tuntutan": "3",
+      "Butir Tuntutan": "3. Tegakkan reformasi hukum",
+      "Kategori Isu": "Hukum, korupsi & penegakan keadilan",
+      "ISO": "2023-10-26T10:00:00",
+      "Realisasi": "Terealisasi",
+      "Kategori Aliansi": "Mahasiswa/Pelajar"
+    }
+  ]);
+
+  const parsed = validateAnalyticsCsvPair({
+    allianceFileName: "aliansi-new.csv",
+    allianceBuffer: Buffer.from(u0118Alliance, "utf8"),
+    issueFileName: "isu-new.csv",
+    issueBuffer: Buffer.from(u0118Issue, "utf8")
+  });
+
+  assert.equal(parsed.alliance_records.length, 1);
+  assert.equal(parsed.issue_records.length, 3);
+  assert.equal(parsed.alliance_records[0].realisasi, "Terealisasi");
+  assert.equal(extractRecordStatusRaw(parsed.alliance_records[0]), "Terealisasi");
+  for (const ir of parsed.issue_records) {
+    assert.equal(ir.realisasi, "Terealisasi");
+    assert.equal(extractRecordStatusRaw(ir), "Terealisasi");
+    assert.notEqual(extractRecordStatusRaw(ir), "Tolak Dwifungsi TNI/POLRI");
+  }
+
+  const check = validateEventStatusConsistency(parsed.alliance_records, parsed.issue_records);
+  assert.equal(check.ok, true);
+  assert.equal(check.conflicts.length, 0);
+
+  // Also verify directly against aliansi-new.csv & isu-new.csv if present on disk
+  const newA = "D:/MORNINGSTAR/aliansi-new.csv";
+  const newI = "D:/MORNINGSTAR/isu-new.csv";
+  if (fs.existsSync(newA) && fs.existsSync(newI)) {
+    const realParsed = validateAnalyticsCsvPair({
+      allianceFileName: "aliansi-new.csv",
+      allianceBuffer: fs.readFileSync(newA),
+      issueFileName: "isu-new.csv",
+      issueBuffer: fs.readFileSync(newI)
+    });
+    const realU0118A = realParsed.alliance_records.filter((r) => r.id_unras === "U0118");
+    const realU0118I = realParsed.issue_records.filter((r) => r.id_unras === "U0118");
+    assert.equal(realU0118A.length, 1);
+    assert.equal(realU0118A[0].realisasi, "Terealisasi");
+    assert.equal(realU0118I.length, 3);
+    assert.ok(realU0118I.every((r) => r.realisasi === "Terealisasi"));
+    const realCheck = validateEventStatusConsistency(realParsed.alliance_records, realParsed.issue_records);
+    assert.equal(realCheck.ok, true);
+    assert.equal(realCheck.conflicts.length, 0);
+  }
+});
+
 
