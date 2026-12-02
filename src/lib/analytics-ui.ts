@@ -103,6 +103,18 @@ export interface AnalyticsInfographicsData {
       kategori_isu: string[];
     };
     data_quality: {
+      total_source_records?: number;
+      total_source_alliance_records?: number;
+      total_source_issue_records?: number;
+      eligible_records?: number;
+      eligible_alliance_records?: number;
+      eligible_issue_records?: number;
+      excluded_records?: number;
+      excluded_alliance_records?: number;
+      excluded_issue_records?: number;
+      excluded_by_status?: Record<string, number>;
+      eligible_distinct_event_ids?: number;
+      excluded_distinct_event_ids?: number;
       warnings_count: number;
       warnings: Array<{
         severity: "error" | "warning";

@@ -661,6 +661,54 @@ export function AnalyticsDashboard() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                  <p className="text-slate-400">Record Sumber</p>
+                  <p className="mt-1 text-lg font-mono font-bold text-white">
+                    {g.data_quality.total_source_records ??
+                      g.totals.total_alliance_rows + g.totals.total_issue_details}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                  <p className="text-slate-400">Record Memenuhi Syarat</p>
+                  <p className="mt-1 text-lg font-mono font-bold text-emerald-300">
+                    {g.data_quality.eligible_records ??
+                      g.totals.total_alliance_rows + g.totals.total_issue_details}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                  <p className="text-slate-400">Record Dikecualikan</p>
+                  <p className="mt-1 text-lg font-mono font-bold text-rose-300">
+                    {g.data_quality.excluded_records ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                  <p className="text-slate-400">Event Dikecualikan</p>
+                  <p className="mt-1 text-lg font-mono font-bold text-amber-300">
+                    {g.data_quality.excluded_distinct_event_ids ?? 0}
+                  </p>
+                </div>
+              </div>
+
+              {g.data_quality.excluded_by_status &&
+                Object.keys(g.data_quality.excluded_by_status).length > 0 && (
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs">
+                    <p className="font-semibold text-slate-300 mb-1.5">
+                      Record Aliansi Dikecualikan per Status:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(g.data_quality.excluded_by_status).map(([st, count]) => (
+                        <span
+                          key={st}
+                          className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px] text-rose-200"
+                        >
+                          {st}: {count}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                   <p className="text-slate-400">ID Unik Aliansi</p>
                   <p className="mt-1 text-lg font-mono font-bold text-white">
                     {g.totals.distinct_alliance_events}

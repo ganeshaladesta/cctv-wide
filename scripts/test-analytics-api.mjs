@@ -97,7 +97,7 @@ function makeAllianceRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-12-10",
-    "Realisasi": "Terlaksana",
+    "Realisasi": "Terealisasi",
     "Tujuan": "Kementerian Ketenagakerjaan",
     ...overrides
   };
@@ -119,7 +119,7 @@ function makeIssueRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-12-10",
-    "Realisasi": "Terlaksana",
+    "Realisasi": "Terealisasi",
     "Tujuan": "Kementerian Ketenagakerjaan",
     "Kategori Aliansi": "Buruh",
     ...overrides
@@ -332,7 +332,7 @@ test("2. Publish & Infographics: operator publishes, viewer reads aggregations (
     const g = infoJson.data.infographics;
     assert.equal(g.totals.total_distinct_events, 2); // UNR-100 & UNR-ONLY-A
     assert.equal(g.totals.total_alliance_rows, 3);
-    assert.equal(g.totals.total_issue_details, 3);
+    assert.equal(g.totals.total_issue_details, 2); // D-3 (UNR-ONLY-I) excluded: no eligible alliance event
     assert.equal(g.monthly_events[0].urutan_bulan, 12);
     assert.equal(g.monthly_events[0].distinct_events, 2);
     const upahIssue = g.issue_distribution.find((i) => i.kategori_isu === "Upah");

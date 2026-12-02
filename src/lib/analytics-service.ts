@@ -4,6 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient, isSupabaseConfigured } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types/protests";
 import type { StagedAllianceRecord, StagedIssueRecord } from "@/lib/analytics-csv-parser";
+import {
+  extractRecordStatusRaw,
+  isEligibleAnalyticsStatus,
+  normalizeAnalyticsStatus,
+  validateEventStatusConsistency
+} from "@/lib/analytics-status";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SUPABASE_FETCH_PAGE_SIZE = 1000;
@@ -78,7 +84,43 @@ export function computeAnalyticsAggregation(params: {
 }) {
   const f = params.filters ?? {};
 
-  // Build available filter values from unfiltered rows
+  // Step 1: Status eligibility filtering BEFORE any aggregation
+  const eligibleAllianceRows: StagedAllianceRecord[] = [];
+  const excludedAllianceRows: StagedAllianceRecord[] = [];
+  const eligibleEventIds = new Set<string>();
+  const excludedByStatus: Record<string, number> = {};
+
+  for (const r of params.allianceRows) {
+    const rawStatus = extractRecordStatusRaw(r);
+    if (isEligibleAnalyticsStatus(rawStatus)) {
+      eligibleAllianceRows.push(r);
+      eligibleEventIds.add(r.id_unras);
+    } else {
+      excludedAllianceRows.push(r);
+      const statusLabel = normalizeAnalyticsStatus(rawStatus) ?? "(Kosong)";
+      excludedByStatus[statusLabel] = (excludedByStatus[statusLabel] ?? 0) + 1;
+    }
+  }
+
+  const excludedEventIds = new Set<string>();
+  for (const r of excludedAllianceRows) {
+    if (!eligibleEventIds.has(r.id_unras)) {
+      excludedEventIds.add(r.id_unras);
+    }
+  }
+
+  // Issue rows are eligible ONLY if their ID UNRAS belongs to an eligible alliance event
+  const eligibleIssueRows: StagedIssueRecord[] = [];
+  const allIssueEventIds = new Set<string>();
+  for (const r of params.issueRows) {
+    allIssueEventIds.add(r.id_unras);
+    if (eligibleEventIds.has(r.id_unras)) {
+      eligibleIssueRows.push(r);
+    }
+  }
+  const excludedIssueCount = params.issueRows.length - eligibleIssueRows.length;
+
+  // Build available filter values from eligible rows only
   const yearsSet = new Set<number>();
   const monthsMap = new Map<string, { urutan_bulan: number; bulan: string }>();
   const regionalSet = new Set<string>();
@@ -87,7 +129,7 @@ export function computeAnalyticsAggregation(params: {
   const allianceCatSet = new Set<string>();
   const issueCatSet = new Set<string>();
 
-  for (const r of params.allianceRows) {
+  for (const r of eligibleAllianceRows) {
     if (r.tahun !== null) yearsSet.add(r.tahun);
     if (r.bulan) {
       const key = `${r.urutan_bulan ?? 99}:${r.bulan}`;
@@ -98,7 +140,7 @@ export function computeAnalyticsAggregation(params: {
     if (r.kp_kpw) kpKpwSet.add(r.kp_kpw);
     if (r.kategori_aliansi) allianceCatSet.add(r.kategori_aliansi);
   }
-  for (const r of params.issueRows) {
+  for (const r of eligibleIssueRows) {
     if (r.tahun !== null) yearsSet.add(r.tahun);
     if (r.bulan) {
       const key = `${r.urutan_bulan ?? 99}:${r.bulan}`;
@@ -111,7 +153,7 @@ export function computeAnalyticsAggregation(params: {
     if (r.kategori_isu) issueCatSet.add(r.kategori_isu);
   }
 
-  const filteredAlliance = params.allianceRows.filter((r) => {
+  const filteredAlliance = eligibleAllianceRows.filter((r) => {
     if (f.tahun !== undefined && r.tahun !== f.tahun) return false;
     if (f.urutan_bulan !== undefined && r.urutan_bulan !== f.urutan_bulan) return false;
     if (!matchesTextFilter(r.bulan, f.bulan)) return false;
@@ -122,7 +164,7 @@ export function computeAnalyticsAggregation(params: {
     return true;
   });
 
-  const filteredIssue = params.issueRows.filter((r) => {
+  const filteredIssue = eligibleIssueRows.filter((r) => {
     if (f.tahun !== undefined && r.tahun !== f.tahun) return false;
     if (f.urutan_bulan !== undefined && r.urutan_bulan !== f.urutan_bulan) return false;
     if (!matchesTextFilter(r.bulan, f.bulan)) return false;
@@ -242,11 +284,11 @@ export function computeAnalyticsAggregation(params: {
     iEntry.detail_count += 1;
   }
 
-  const unmatchedInIssue = [...distinctIssueEvents]
-    .filter((id) => !distinctAllianceEvents.has(id))
+  const unmatchedInIssue = [...allIssueEventIds]
+    .filter((id) => !eligibleEventIds.has(id))
     .sort();
-  const unmatchedInAlliance = [...distinctAllianceEvents]
-    .filter((id) => !distinctIssueEvents.has(id))
+  const unmatchedInAlliance = [...eligibleEventIds]
+    .filter((id) => !allIssueEventIds.has(id))
     .sort();
 
   const monthlyEvents = [...monthlyMap.values()]
@@ -324,6 +366,18 @@ export function computeAnalyticsAggregation(params: {
       kategori_isu: [...issueCatSet].sort()
     },
     data_quality: {
+      total_source_records: params.allianceRows.length + params.issueRows.length,
+      total_source_alliance_records: params.allianceRows.length,
+      total_source_issue_records: params.issueRows.length,
+      eligible_records: eligibleAllianceRows.length + eligibleIssueRows.length,
+      eligible_alliance_records: eligibleAllianceRows.length,
+      eligible_issue_records: eligibleIssueRows.length,
+      excluded_records: excludedAllianceRows.length + excludedIssueCount,
+      excluded_alliance_records: excludedAllianceRows.length,
+      excluded_issue_records: excludedIssueCount,
+      excluded_by_status: excludedByStatus,
+      eligible_distinct_event_ids: eligibleEventIds.size,
+      excluded_distinct_event_ids: excludedEventIds.size,
       warnings_count: warnings.length,
       warnings,
       unmatched_in_issue_count: unmatchedInIssue.length,
@@ -463,6 +517,16 @@ export async function publishStagedAnalytics(params: {
         status: 400,
         code: "EMPTY_STAGED_RECORDS",
         error: "Record staging kosong; publikasi dibatalkan."
+      };
+    }
+
+    const statusCheck = validateEventStatusConsistency(allianceRows, issueRows);
+    if (!statusCheck.ok) {
+      return {
+        ok: false,
+        status: 422,
+        code: "STATUS_MAPPING_CONFLICT",
+        error: statusCheck.conflicts[0].reason
       };
     }
 
@@ -636,6 +700,16 @@ export async function publishStagedAnalytics(params: {
       status: 400,
       code: "EMPTY_STAGED_RECORDS",
       error: "Record staging kosong; publikasi dibatalkan."
+    };
+  }
+
+  const statusCheck = validateEventStatusConsistency(allianceRows, issueRows);
+  if (!statusCheck.ok) {
+    return {
+      ok: false,
+      status: 422,
+      code: "STATUS_MAPPING_CONFLICT",
+      error: statusCheck.conflicts[0].reason
     };
   }
 
