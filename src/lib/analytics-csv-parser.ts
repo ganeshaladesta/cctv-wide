@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import {
+  isEligibleAnalyticsStatus,
+  normalizeAnalyticsStatus
+} from "@/lib/analytics-status";
 
 export const MAX_ANALYTICS_CSV_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_ANALYTICS_CSV_ROWS = 50_000;
@@ -134,6 +138,9 @@ export interface DatasetValidationSummary {
   invalid_dates: Array<{ row_number: number; raw_value: string }>;
   invalid_categories: Array<{ row_number: number; field: string; raw_value: string }>;
   invalid_numbers: Array<{ row_number: number; field: string; raw_value: string }>;
+  malformed_ids_count?: number;
+  eligible_status_count?: number;
+  excluded_by_status?: Record<string, number>;
 }
 
 export interface AnalyticsPairValidationResult {
@@ -209,12 +216,9 @@ export function detectCsvDelimiter(text: string): CsvDelimiter {
 }
 
 /**
- * RFC 4180 multiline-aware CSV parser preserving all original column headers and values.
+ * Low-level RFC 4180 parser returning a 2D cell matrix.
  */
-export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): ParsedCsvTable {
-  const cleanText = text.startsWith("\uFEFF") ? text.slice(1) : text;
-  const delimiter = forcedDelimiter || detectCsvDelimiter(cleanText);
-
+function parseRfc4180Matrix(cleanText: string, delimiter: CsvDelimiter): string[][] {
   const matrix: string[][] = [];
   let currentRow: string[] = [];
   let currentField = "";
@@ -264,15 +268,77 @@ export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): P
     }
   }
 
+  return matrix;
+}
+
+/**
+ * Repairs spreadsheet exports (e.g. Indonesian Excel) where a comma-delimited CSV was
+ * re-saved with trailing semicolon padding (`;;;;;;;;;;;;;;;`) and outer-quoted rows.
+ * Only activates when the header line is comma-delimited and ends with trailing semicolons.
+ */
+function repairSemicolonPaddedCsv(cleanText: string): string {
+  const firstNewline = cleanText.search(/\r?\n/);
+  const headerLine = firstNewline === -1 ? cleanText : cleanText.slice(0, firstNewline);
+  if (!headerLine.includes(",") || !/^[^;]+(?:;\s*)+$/.test(headerLine)) {
+    return cleanText;
+  }
+
+  return cleanText
+    .split(/\r?\n/)
+    .map((rawLine) => rawLine.replace(/(?:;\s*)+$/, ""))
+    .join("\n");
+}
+
+/**
+ * RFC 4180 multiline-aware CSV parser preserving all original column headers and values.
+ * Also handles spreadsheet exports where comma-delimited rows containing internal commas
+ * are outer-quoted and padded with trailing semicolons (e.g. `"...";;;;;;;;;;;;;;;`).
+ */
+export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): ParsedCsvTable {
+  const rawClean = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  const delimiter = forcedDelimiter || detectCsvDelimiter(rawClean);
+  const cleanText = delimiter === "," ? repairSemicolonPaddedCsv(rawClean) : rawClean;
+  const matrix = parseRfc4180Matrix(cleanText, delimiter);
+
   if (matrix.length === 0) {
     return { headers: [], delimiter, rows: [] };
   }
 
-  const headers = matrix[0].map((h) => h.trim());
+  const rawHeaderRow = [...matrix[0]];
+  const hasTrailingSemicolonPadding =
+    delimiter === "," &&
+    rawHeaderRow.length > 1 &&
+    /^[^;]+;+$/.test(rawHeaderRow[rawHeaderRow.length - 1].trim());
+
+  if (hasTrailingSemicolonPadding) {
+    rawHeaderRow[rawHeaderRow.length - 1] = rawHeaderRow[rawHeaderRow.length - 1].replace(/;+\s*$/, "");
+  }
+
+  const headers = rawHeaderRow.map((h) => h.replace(/^\uFEFF/, "").trim());
   const rows: ParsedCsvTable["rows"] = [];
 
   for (let r = 1; r < matrix.length; r++) {
-    const vals = matrix[r];
+    let vals = matrix[r];
+
+    // Unwrap outer-quoted comma-delimited rows (e.g. `"U0006,Cat,""A, B"",..."` + optional `;+`)
+    if (
+      delimiter === "," &&
+      headers.length > 1 &&
+      vals.length >= 1 &&
+      vals[0].includes(",") &&
+      vals.slice(1).every((cell) => cell.replace(/;+/g, "").trim() === "")
+    ) {
+      const innerMatrix = parseRfc4180Matrix(vals[0], ",");
+      if (innerMatrix.length === 1 && innerMatrix[0].length >= 2) {
+        vals = innerMatrix[0];
+      }
+    }
+
+    if (hasTrailingSemicolonPadding && vals.length > 0) {
+      vals = [...vals];
+      vals[vals.length - 1] = vals[vals.length - 1].replace(/;+\s*$/, "");
+    }
+
     const rawRow: Record<string, string> = {};
     for (let c = 0; c < headers.length; c++) {
       const colName = headers[c] || `COL_${c + 1}`;
@@ -289,7 +355,12 @@ export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): P
 }
 
 function normalizeHeaderKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, " ");
+  return name
+    .replace(/^\uFEFF/, "")
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 }
 
 function getColumnValue(rawRow: Record<string, string>, ...candidates: string[]): string {
@@ -305,6 +376,18 @@ function getColumnValue(rawRow: Record<string, string>, ...candidates: string[])
 function trimOrNull(val: string): string | null {
   const t = val.trim();
   return t === "" ? null : t;
+}
+
+/**
+ * Ensures an ID UNRAS value is a genuine identifier rather than a raw CSV row,
+ * multiline fragment, Excel formula error, or long prose description.
+ */
+export function isValidIdUnrasValue(id: string): boolean {
+  const trimmed = id.trim();
+  if (!trimmed || trimmed.length > 64) return false;
+  if (/[\s,;"]/.test(trimmed)) return false;
+  if (trimmed.startsWith("#")) return false;
+  return true;
 }
 
 const INDONESIAN_MONTH_NAMES = [
@@ -665,10 +748,14 @@ export function validateAnalyticsCsvPair(params: {
   const aInvalidDates: Array<{ row_number: number; raw_value: string }> = [];
   const aInvalidCategories: Array<{ row_number: number; field: string; raw_value: string }> = [];
   const aInvalidNumbers: Array<{ row_number: number; field: string; raw_value: string }> = [];
+  let aMalformedIdsCount = 0;
+  let aEligibleStatusCount = 0;
+  const aExcludedByStatus: Record<string, number> = {};
 
   for (const { rowNumber, rawRow } of aParsed.rows) {
-    const idUnras = getColumnValue(rawRow, "ID UNRAS").trim();
-    if (!idUnras) {
+    const rawIdUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    let idUnras = rawIdUnras;
+    if (!rawIdUnras) {
       aEmptyIdRows.push(rowNumber);
       warnings.push({
         severity: "warning",
@@ -677,8 +764,27 @@ export function validateAnalyticsCsvPair(params: {
         row_number: rowNumber,
         message: `Baris ${rowNumber} aliansi.csv memiliki ID UNRAS kosong.`
       });
+    } else if (!isValidIdUnrasValue(rawIdUnras)) {
+      aMalformedIdsCount += 1;
+      idUnras = "";
+      warnings.push({
+        severity: "warning",
+        dataset: "alliance",
+        code: "MALFORMED_ID_UNRAS",
+        row_number: rowNumber,
+        value: rawIdUnras.slice(0, 80),
+        message: `Baris ${rowNumber} aliansi.csv memiliki ID UNRAS tidak valid.`
+      });
     } else {
       aIdCounts.set(idUnras, (aIdCounts.get(idUnras) || 0) + 1);
+    }
+
+    const rawRealisasiA = trimOrNull(getColumnValue(rawRow, "Realisasi"));
+    if (isEligibleAnalyticsStatus(rawRealisasiA)) {
+      aEligibleStatusCount += 1;
+    } else {
+      const label = normalizeAnalyticsStatus(rawRealisasiA) ?? "(Kosong)";
+      aExcludedByStatus[label] = (aExcludedByStatus[label] ?? 0) + 1;
     }
 
     const rawIso = getColumnValue(rawRow, "ISO");
@@ -772,10 +878,14 @@ export function validateAnalyticsCsvPair(params: {
   const iInvalidDates: Array<{ row_number: number; raw_value: string }> = [];
   const iInvalidCategories: Array<{ row_number: number; field: string; raw_value: string }> = [];
   const iInvalidNumbers: Array<{ row_number: number; field: string; raw_value: string }> = [];
+  let iMalformedIdsCount = 0;
+  let iEligibleStatusCount = 0;
+  const iExcludedByStatus: Record<string, number> = {};
 
   for (const { rowNumber, rawRow } of iParsed.rows) {
-    const idUnras = getColumnValue(rawRow, "ID UNRAS").trim();
-    if (!idUnras) {
+    const rawIdUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    let idUnras = rawIdUnras;
+    if (!rawIdUnras) {
       iEmptyIdRows.push(rowNumber);
       warnings.push({
         severity: "warning",
@@ -784,8 +894,27 @@ export function validateAnalyticsCsvPair(params: {
         row_number: rowNumber,
         message: `Baris ${rowNumber} isu.csv memiliki ID UNRAS kosong.`
       });
+    } else if (!isValidIdUnrasValue(rawIdUnras)) {
+      iMalformedIdsCount += 1;
+      idUnras = "";
+      warnings.push({
+        severity: "warning",
+        dataset: "issue",
+        code: "MALFORMED_ID_UNRAS",
+        row_number: rowNumber,
+        value: rawIdUnras.slice(0, 80),
+        message: `Baris ${rowNumber} isu.csv memiliki ID UNRAS tidak valid.`
+      });
     } else {
       iIdCounts.set(idUnras, (iIdCounts.get(idUnras) || 0) + 1);
+    }
+
+    const rawRealisasiI = trimOrNull(getColumnValue(rawRow, "Realisasi"));
+    if (isEligibleAnalyticsStatus(rawRealisasiI)) {
+      iEligibleStatusCount += 1;
+    } else {
+      const label = normalizeAnalyticsStatus(rawRealisasiI) ?? "(Kosong)";
+      iExcludedByStatus[label] = (iExcludedByStatus[label] ?? 0) + 1;
     }
 
     const idDetailIsu = trimOrNull(getColumnValue(rawRow, "ID DETAIL ISU"));
@@ -941,7 +1070,10 @@ export function validateAnalyticsCsvPair(params: {
       duplicate_detail_ids: [],
       invalid_dates: aInvalidDates,
       invalid_categories: aInvalidCategories,
-      invalid_numbers: aInvalidNumbers
+      invalid_numbers: aInvalidNumbers,
+      malformed_ids_count: aMalformedIdsCount,
+      eligible_status_count: aEligibleStatusCount,
+      excluded_by_status: aExcludedByStatus
     },
     issue_summary: {
       file_name: params.issueFileName,
@@ -958,7 +1090,10 @@ export function validateAnalyticsCsvPair(params: {
       duplicate_detail_ids: duplicateDetailIds,
       invalid_dates: iInvalidDates,
       invalid_categories: iInvalidCategories,
-      invalid_numbers: iInvalidNumbers
+      invalid_numbers: iInvalidNumbers,
+      malformed_ids_count: iMalformedIdsCount,
+      eligible_status_count: iEligibleStatusCount,
+      excluded_by_status: iExcludedByStatus
     },
     relationship: {
       distinct_alliance_ids: aIdCounts.size,

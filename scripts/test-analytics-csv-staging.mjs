@@ -423,3 +423,43 @@ test("persists durable staging in 500-row chunks, handles 24h cleanup, isolates 
     cleanup();
   }
 });
+
+test("repairs semicolon-padded Excel exports, unwraps outer-quoted rows, strips BOM headers, and blocks prose from unmatched IDs", () => {
+  const allianceCsv = [
+    "\uFEFFID UNRAS,KATEGORI ALIANSI,ISU YANG DIANGKAT,Tuntutan,Jumlah Massa,lokasi_unras_v2,Tahun,Urutan Bulan,Bulan,Kategori Kejadian,KP/KPw,Regional,Provinsi,Lokasi,ISO,Tanggal Kejadian,Realisasi,Tujuan;;;;;;;;;;;;;;;",
+    '"U0006,Gabungan/Multi-elemen,""Agama, Palestina & kemanusiaan"",Aksi solidaritas,200,Alun-Alun,2022,3,Maret,Unjuk Rasa,KPwDN,SUMATERA,Bangka Belitung,Pangkal Pinang,2022-03-02T13:30:00,2-Mar-2022,Terealisasi,Indirect BI";;;;;;;;;;;;;;;',
+    "U0007,Buruh,-,-,100,Kantor DPRD,2026,12,Desember,Unjuk Rasa,KPwDN,JAWA,DKI Jakarta,Jakarta,2026-12-01T09:00:00,1-Dec-2026,Batal,Indirect BI;;;;;;;;;;;;;;;"
+  ].join("\n");
+
+  const issueCsv = [
+    "\uFEFFID DETAIL ISU,ID UNRAS,Urutan Tuntutan,Butir Tuntutan,Kategori Isu,Urutan Bulan,Bulan,Tahun,KP/KPw,Regional,Provinsi,Lokasi,ISO,Tanggal Kejadian,Realisasi,Tujuan,Kategori Aliansi;;;;;;;;;;;;;;;",
+    '"U0006-I01,U0006,1,1. Aksi solidaritas,""Agama, Palestina & kemanusiaan"",3,Maret,2022,KPwDN,SUMATERA,Bangka Belitung,Pangkal Pinang,2022-03-02T13:30:00,2-Mar-2022,Terealisasi,Indirect BI,Gabungan/Multi-elemen";;;;;;;;;;;;;;;',
+    // Malformed row where long prose description lands in ID UNRAS must never appear in unmatched_in_issue
+    "DET-BAD,Wujudkan pendidikan yang demokrasi dan ilmiah,1,Poin,Pendidikan,12,Desember,2026,KP,JAWA,DKI Jakarta,Jakarta,2026-12-01T09:00:00,1-Dec-2026,Terealisasi,Indirect BI,Mahasiswa;;;;;;;;;;;;;;;",
+    // Genuine unmatched ID
+    "DET-ONLY,U9999,1,Poin,Upah,12,Desember,2026,KP,JAWA,DKI Jakarta,Jakarta,2026-12-01T09:00:00,1-Dec-2026,Terealisasi,Indirect BI,Buruh;;;;;;;;;;;;;;;"
+  ].join("\n");
+
+  const res = validateAnalyticsCsvPair({
+    allianceFileName: "ALIANSI-V2.csv",
+    allianceBuffer: Buffer.from(allianceCsv, "utf8"),
+    issueFileName: "ISU-V2.csv",
+    issueBuffer: Buffer.from(issueCsv, "utf8")
+  });
+
+  assert.equal(res.valid, true);
+  assert.deepEqual(res.alliance_summary.missing_expected_headers, []);
+  assert.deepEqual(res.issue_summary.missing_expected_headers, []);
+  assert.equal(res.alliance_records[0].id_unras, "U0006");
+  assert.equal(res.alliance_records[0].tanggal_kejadian, "2022-03-02");
+  assert.equal(res.alliance_records[0].tujuan, "Indirect BI");
+  assert.equal(res.alliance_summary.invalid_dates.length, 0);
+  assert.equal(res.alliance_summary.eligible_status_count, 1);
+  assert.equal(res.alliance_summary.excluded_by_status?.Batal, 1);
+
+  assert.equal(res.issue_summary.malformed_ids_count, 1);
+  assert.ok(res.warnings.some((w) => w.code === "MALFORMED_ID_UNRAS"));
+  assert.deepEqual(res.relationship.unmatched_in_issue, ["U9999"]);
+  assert.deepEqual(res.relationship.unmatched_in_alliance, ["U0007"]);
+});
+
