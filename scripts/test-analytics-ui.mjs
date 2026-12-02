@@ -184,3 +184,24 @@ test("6. Dynamic wave peak calculation handles active CSV data, ties, missing pe
   assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.waves[1].period, "September–Oktober");
 });
 
+test("7. MobileNavigation exposes Analisis & Infografis and Keluar in both tab and route modes", () => {
+  const brandingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/branding.tsx"),
+    "utf8"
+  );
+  // Both tab mode and route mode render mobile-nav-analytics
+  const analyticsMatches = brandingSrc.match(/data-testid="mobile-nav-analytics"/g) ?? [];
+  assert.equal(analyticsMatches.length, 2);
+
+  // Command Center link and active route highlight exist
+  assert.match(brandingSrc, /data-testid="mobile-nav-command-center"/);
+  assert.match(brandingSrc, /pathname\?\.startsWith\("\/analytics"\)/);
+
+  // Mobile logout reuses handleLogout (POST /api/auth/logout + clearAnalyticsCache)
+  assert.match(brandingSrc, /data-testid="mobile-logout-button"/);
+  assert.match(brandingSrc, /onLogout=\{handleLogout\}/);
+  assert.match(brandingSrc, /loggingOut=\{loggingOut\}/);
+  assert.match(brandingSrc, /fetch\("\/api\/auth\/logout"/);
+});
+
+

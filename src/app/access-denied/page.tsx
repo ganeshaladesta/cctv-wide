@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldAlert, LogOut } from "lucide-react";
+import { clearAnalyticsCache } from "@/lib/analytics-cache";
 
 export default function AccessDeniedPage() {
   const router = useRouter();
@@ -12,6 +13,7 @@ export default function AccessDeniedPage() {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
+      clearAnalyticsCache();
       await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin"

@@ -23,7 +23,6 @@ import type { UserRole } from "@/lib/types/protests";
 import {
   EMPTY_ANALYTICS_FILTERS,
   OFFICIAL_UNRAS_2026_NARRATIVE,
-  buildAnalyticsInfographicsUrl,
   buildTwelveMonthSeries,
   canImportAnalytics,
   canRollbackAnalytics,
@@ -36,14 +35,38 @@ import {
 } from "@/lib/analytics-ui";
 import { MonthlyTrendChart } from "@/components/analytics/analytics-charts";
 import { AnalyticsImportModal } from "@/components/analytics/analytics-import-modal";
+import {
+  AnalyticsApiError,
+  fetchAuthMeWithCache,
+  fetchInfographicsWithCache,
+  fetchPublicationsWithCache,
+  getAuthMeCacheState,
+  getInfographicsCacheState,
+  getPublicationsCacheState,
+  invalidateAnalyticsDataCache
+} from "@/lib/analytics-cache";
 
 export function AnalyticsDashboard() {
-  const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const initialInfographics = getInfographicsCacheState(EMPTY_ANALYTICS_FILTERS);
+  const initialPublications = getPublicationsCacheState(1, 20);
+  const initialAuthMe = getAuthMeCacheState();
+
+  const [userRole, setUserRole] = useState<UserRole | null>(
+    initialAuthMe.data?.role ?? null
+  );
   const [filters, setFilters] = useState<AnalyticsFilterState>(EMPTY_ANALYTICS_FILTERS);
-  const [infographicsData, setInfographicsData] = useState<AnalyticsInfographicsData | null>(null);
-  const [publications, setPublications] = useState<AnalyticsPublicationHistoryItem[]>([]);
-  const [loadingInfographics, setLoadingInfographics] = useState(true);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [infographicsData, setInfographicsData] = useState<AnalyticsInfographicsData | null>(
+    initialInfographics.data
+  );
+  const [publications, setPublications] = useState<AnalyticsPublicationHistoryItem[]>(
+    initialPublications.data ?? []
+  );
+  const [loadingInfographics, setLoadingInfographics] = useState(
+    initialInfographics.status === "miss"
+  );
+  const [loadingHistory, setLoadingHistory] = useState(
+    initialPublications.status === "miss"
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
@@ -51,86 +74,156 @@ export function AnalyticsDashboard() {
   const [rollingBack, setRollingBack] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const publicationsAbortRef = useRef<AbortController | null>(null);
+  const authAbortRef = useRef<AbortController | null>(null);
+  const infographicsSeqRef = useRef(0);
+  const publicationsSeqRef = useRef(0);
 
   const fetchUserRole = useCallback(async () => {
+    const cached = getAuthMeCacheState();
+    if (cached.status === "fresh" && cached.data) {
+      setUserRole(cached.data.role ?? null);
+      return;
+    }
+    if (cached.status === "stale" && cached.data) {
+      setUserRole(cached.data.role ?? null);
+    }
+
+    authAbortRef.current?.abort();
+    const controller = new AbortController();
+    authAbortRef.current = controller;
     try {
-      const res = await fetch("/api/auth/me", {
-        credentials: "same-origin",
-        cache: "no-store"
+      const user = await fetchAuthMeWithCache({
+        forceRefresh: cached.status === "stale",
+        signal: controller.signal
       });
-      if (res.ok) {
-        const json = await res.json();
-        setUserRole((json.user?.role as UserRole) ?? null);
+      if (!controller.signal.aborted) {
+        setUserRole(user.role ?? null);
       }
     } catch {
       // Middleware / API handles unauthenticated state
     }
   }, []);
 
-  const fetchInfographics = useCallback(async (activeFilters: AnalyticsFilterState) => {
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+  const fetchInfographics = useCallback(
+    async (activeFilters: AnalyticsFilterState, forceRefresh = false) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const seq = ++infographicsSeqRef.current;
 
-    setLoadingInfographics(true);
-    setErrorMsg(null);
+      const cached = forceRefresh ? null : getInfographicsCacheState(activeFilters);
+
+      if (cached && cached.status === "fresh" && cached.data) {
+        setInfographicsData(cached.data);
+        setLoadingInfographics(false);
+        setErrorMsg(null);
+        return;
+      }
+
+      const staleData = cached?.status === "stale" ? cached.data : null;
+      const isStaleRevalidation = Boolean(staleData);
+      if (staleData) {
+        // Render stale cache immediately and revalidate in the background
+        setInfographicsData(staleData);
+        setLoadingInfographics(false);
+      } else {
+        setLoadingInfographics(true);
+      }
+      setErrorMsg(null);
+
+      try {
+        const data = await fetchInfographicsWithCache({
+          filters: activeFilters,
+          forceRefresh: forceRefresh || isStaleRevalidation,
+          signal: controller.signal
+        });
+        if (controller.signal.aborted || seq !== infographicsSeqRef.current) return;
+        setInfographicsData(data);
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (controller.signal.aborted || seq !== infographicsSeqRef.current) return;
+        if (err instanceof AnalyticsApiError) {
+          setErrorMsg(err.message);
+        } else {
+          setErrorMsg("Gagal memuat data analisis & infografis.");
+        }
+      } finally {
+        if (abortRef.current === controller && seq === infographicsSeqRef.current) {
+          setLoadingInfographics(false);
+        }
+      }
+    },
+    []
+  );
+
+  const fetchPublications = useCallback(async (forceRefresh = false) => {
+    publicationsAbortRef.current?.abort();
+    const controller = new AbortController();
+    publicationsAbortRef.current = controller;
+    const seq = ++publicationsSeqRef.current;
+
+    const cached = forceRefresh ? null : getPublicationsCacheState(1, 20);
+
+    if (cached && cached.status === "fresh" && cached.data) {
+      setPublications(cached.data);
+      setLoadingHistory(false);
+      return;
+    }
+
+    const staleList = cached?.status === "stale" ? cached.data : null;
+    const isStaleRevalidation = Boolean(staleList);
+    if (staleList) {
+      setPublications(staleList);
+      setLoadingHistory(false);
+    } else {
+      setLoadingHistory(true);
+    }
+
     try {
-      const url = buildAnalyticsInfographicsUrl(activeFilters);
-      const res = await fetch(url, {
-        credentials: "same-origin",
-        cache: "no-store",
+      const list = await fetchPublicationsWithCache({
+        page: 1,
+        limit: 20,
+        forceRefresh: forceRefresh || isStaleRevalidation,
         signal: controller.signal
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg(mapAnalyticsApiError(res.status, json.error));
-        return;
-      }
-      setInfographicsData(json.data ?? null);
+      if (controller.signal.aborted || seq !== publicationsSeqRef.current) return;
+      setPublications(list);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setErrorMsg("Gagal memuat data analisis & infografis.");
-    } finally {
-      if (abortRef.current === controller) {
-        setLoadingInfographics(false);
+      if (controller.signal.aborted || seq !== publicationsSeqRef.current) return;
+      if (err instanceof AnalyticsApiError) {
+        setErrorMsg((prev) => prev || err.message);
+      } else {
+        setErrorMsg((prev) => prev || "Gagal memuat riwayat publikasi.");
       }
-    }
-  }, []);
-
-  const fetchPublications = useCallback(async () => {
-    setLoadingHistory(true);
-    try {
-      const res = await fetch("/api/analytics/publications?page=1&limit=20", {
-        credentials: "same-origin",
-        cache: "no-store"
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMsg((prev) => prev || mapAnalyticsApiError(res.status, json.error));
-        return;
-      }
-      setPublications(json.data?.publications ?? []);
-    } catch {
-      setErrorMsg((prev) => prev || "Gagal memuat riwayat publikasi.");
     } finally {
-      setLoadingHistory(false);
+      if (
+        publicationsAbortRef.current === controller &&
+        seq === publicationsSeqRef.current
+      ) {
+        setLoadingHistory(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchUserRole();
-    fetchPublications();
+    fetchPublications(false);
     return () => {
       abortRef.current?.abort();
+      publicationsAbortRef.current?.abort();
+      authAbortRef.current?.abort();
     };
   }, [fetchUserRole, fetchPublications]);
 
   useEffect(() => {
-    fetchInfographics(filters);
+    fetchInfographics(filters, false);
   }, [filters, fetchInfographics]);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([fetchInfographics(filters), fetchPublications()]);
+    invalidateAnalyticsDataCache();
+    await Promise.all([fetchInfographics(filters, true), fetchPublications(true)]);
   }, [filters, fetchInfographics, fetchPublications]);
 
   async function handleCopyHash(hash: string) {

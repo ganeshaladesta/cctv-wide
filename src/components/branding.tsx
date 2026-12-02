@@ -23,6 +23,7 @@ import { APP_CONFIG } from "@/lib/branding";
 import { useFavorites, usePrefersReducedMotion } from "@/lib/hooks";
 import { EagleEyesLogo } from "@/components/motion-ui";
 import { EASE_STANDARD, SPRINGS } from "@/lib/motion";
+import { clearAnalyticsCache } from "@/lib/analytics-cache";
 
 export type DashboardTab =
   | "map"
@@ -76,6 +77,8 @@ interface MobileNavigationProps {
   onSelectTab?: (tab: DashboardTab) => void;
   multiViewCount?: number;
   favoritesCount?: number;
+  onLogout?: () => void;
+  loggingOut?: boolean;
 }
 
 export function MobileNavigation({
@@ -84,7 +87,9 @@ export function MobileNavigation({
   activeTab,
   onSelectTab,
   multiViewCount = 0,
-  favoritesCount = 0
+  favoritesCount = 0,
+  onLogout,
+  loggingOut = false
 }: MobileNavigationProps) {
   const pathname = usePathname();
 
@@ -182,7 +187,7 @@ export function MobileNavigation({
                 type="button"
                 data-testid="mobile-nav-favorites"
                 onClick={() => handleTabClick("favorites")}
-                className={`w-full xs:col-span-2 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                   activeTab === "favorites"
                     ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
@@ -197,13 +202,28 @@ export function MobileNavigation({
                   Favorite CCTV ({favoritesCount})
                 </span>
               </button>
+
+              <Link
+                href="/analytics"
+                onClick={onClose}
+                data-testid="mobile-nav-analytics"
+                className={`w-full xs:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                  pathname?.startsWith("/analytics")
+                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                    : "bg-sky-500/10 border-sky-500/30 text-sky-200 hover:text-white hover:bg-sky-500/20"
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="truncate">Analisis & Infografis</span>
+              </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
               <Link
                 href="/"
                 onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                data-testid="mobile-nav-command-center"
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                   pathname === "/"
                     ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
@@ -215,7 +235,7 @@ export function MobileNavigation({
               <Link
                 href="/favorites"
                 onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                   pathname?.startsWith("/favorites")
                     ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
@@ -227,7 +247,7 @@ export function MobileNavigation({
               <Link
                 href="/kamera"
                 onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                   pathname?.startsWith("/kamera")
                     ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
@@ -239,7 +259,8 @@ export function MobileNavigation({
               <Link
                 href="/analytics"
                 onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                data-testid="mobile-nav-analytics"
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                   pathname?.startsWith("/analytics")
                     ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
@@ -251,7 +272,7 @@ export function MobileNavigation({
               <Link
                 href="/about"
                 onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors border ${
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                   pathname?.startsWith("/about")
                     ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                     : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
@@ -261,6 +282,19 @@ export function MobileNavigation({
                 <span>Tentang Sistem</span>
               </Link>
             </div>
+          )}
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              disabled={loggingOut}
+              data-testid="mobile-logout-button"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-semibold text-slate-200 hover:text-rose-200 transition-colors disabled:opacity-50"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+            </button>
           )}
 
           <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98A4B8]">
@@ -317,6 +351,7 @@ export function ResponsiveHeader({
     if (loggingOut) return;
     setLoggingOut(true);
     try {
+      clearAnalyticsCache();
       await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin"
@@ -596,6 +631,8 @@ export function ResponsiveHeader({
           onSelectTab={onSelectTab}
           multiViewCount={multiViewCount}
           favoritesCount={favorites.length}
+          onLogout={handleLogout}
+          loggingOut={loggingOut}
         />
       </nav>
     </header>
