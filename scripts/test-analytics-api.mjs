@@ -97,6 +97,7 @@ function makeAllianceRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-12-10",
+    "ISO": "2026-12-10T09:00:00",
     "Realisasi": "Terealisasi",
     "Tujuan": "Kementerian Ketenagakerjaan",
     ...overrides
@@ -119,6 +120,7 @@ function makeIssueRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-12-10",
+    "ISO": "2026-12-10T09:00:00",
     "Realisasi": "Terealisasi",
     "Tujuan": "Kementerian Ketenagakerjaan",
     "Kategori Aliansi": "Buruh",
@@ -189,9 +191,9 @@ test("1. Validate rejects missing CSV, invalid headers, and viewer role; accepts
 
     // Valid Windows-1252 with invalid date warning, duplicate ID UNRAS, mismatched IDs, and December records
     const allianceCsv = buildCsv(EXPECTED_ALLIANCE_HEADERS, [
-      makeAllianceRow({ "ID UNRAS": "UNR-100", "KATEGORI ALIANSI": "Buruh", "Tanggal Kejadian": "2026-12-10" }),
-      makeAllianceRow({ "ID UNRAS": "UNR-100", "KATEGORI ALIANSI": "Mahasiswa", "Tanggal Kejadian": "2026-02-31" }),
-      makeAllianceRow({ "ID UNRAS": "UNR-ONLY-A", "KATEGORI ALIANSI": "Nelayan", "Tanggal Kejadian": "2026-12-11" })
+      makeAllianceRow({ "ID UNRAS": "UNR-100", "KATEGORI ALIANSI": "Buruh", "Tanggal Kejadian": "2026-12-10", "ISO": "2026-12-10T09:00:00" }),
+      makeAllianceRow({ "ID UNRAS": "UNR-100", "KATEGORI ALIANSI": "Mahasiswa", "Tanggal Kejadian": "2026-02-31", "ISO": "2026-02-31T09:00:00" }),
+      makeAllianceRow({ "ID UNRAS": "UNR-ONLY-A", "KATEGORI ALIANSI": "Nelayan", "Tanggal Kejadian": "2026-12-11", "ISO": "2026-12-11T09:00:00" })
     ]);
     const issueCsv = buildCsv(EXPECTED_ISSUE_HEADERS, [
       makeIssueRow({ "ID DETAIL ISU": "D-1", "ID UNRAS": "UNR-100", "Kategori Isu": "Upah" }),

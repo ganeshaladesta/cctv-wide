@@ -3,7 +3,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient, isSupabaseConfigured } from "@/lib/supabase";
 import type { UserProfile } from "@/lib/types/protests";
-import type { StagedAllianceRecord, StagedIssueRecord } from "@/lib/analytics-csv-parser";
+import {
+  parseAnalyticsIsoTimestamp,
+  type StagedAllianceRecord,
+  type StagedIssueRecord
+} from "@/lib/analytics-csv-parser";
 import {
   extractRecordStatusRaw,
   isEligibleAnalyticsStatus,
@@ -71,6 +75,75 @@ function matchesTextFilter(actual: string | null | undefined, filterValue?: stri
   return normLabel(actual, "").toLowerCase() === filterValue.trim().toLowerCase();
 }
 
+const MONTH_NAMES = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember"
+] as const;
+
+function resolveRecordWibDateMeta(r: {
+  raw_row?: Record<string, string>;
+  tanggal_raw?: string | null;
+  tanggal_kejadian: string | null;
+  tahun: number | null;
+  urutan_bulan: number | null;
+  bulan: string | null;
+}): {
+  date: string | null;
+  year: number | null;
+  monthNum: number | null;
+  monthName: string | null;
+} {
+  let rawIso: string | undefined;
+  if (r.raw_row && typeof r.raw_row === "object") {
+    for (const [k, v] of Object.entries(r.raw_row)) {
+      if (k.trim().toLowerCase() === "iso") {
+        rawIso = v;
+        break;
+      }
+    }
+  }
+  if (rawIso !== undefined) {
+    const parsed = parseAnalyticsIsoTimestamp(rawIso);
+    if (parsed.valid) {
+      return {
+        date: parsed.wibDate,
+        year: parsed.wibYear,
+        monthNum: parsed.wibMonth,
+        monthName: parsed.wibMonthName
+      };
+    }
+    return { date: null, year: null, monthNum: null, monthName: null };
+  }
+
+  if (r.tanggal_kejadian && /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal_kejadian)) {
+    const y = Number(r.tanggal_kejadian.slice(0, 4));
+    const m = Number(r.tanggal_kejadian.slice(5, 7));
+    return {
+      date: r.tanggal_kejadian,
+      year: r.tahun ?? y,
+      monthNum: r.urutan_bulan ?? m,
+      monthName: r.bulan ?? (m >= 1 && m <= 12 ? MONTH_NAMES[m - 1] : null)
+    };
+  }
+
+  return {
+    date: r.tanggal_kejadian,
+    year: r.tahun,
+    monthNum: r.urutan_bulan,
+    monthName: r.bulan
+  };
+}
+
 /**
  * Computes dashboard-ready aggregations from staged/published alliance & issue rows.
  * Never double-counts distinct ID UNRAS events and never merges mismatched IDs.
@@ -130,10 +203,11 @@ export function computeAnalyticsAggregation(params: {
   const issueCatSet = new Set<string>();
 
   for (const r of eligibleAllianceRows) {
-    if (r.tahun !== null) yearsSet.add(r.tahun);
-    if (r.bulan) {
-      const key = `${r.urutan_bulan ?? 99}:${r.bulan}`;
-      monthsMap.set(key, { urutan_bulan: r.urutan_bulan ?? 99, bulan: r.bulan });
+    const dm = resolveRecordWibDateMeta(r);
+    if (dm.year !== null) yearsSet.add(dm.year);
+    if (dm.monthName) {
+      const key = `${dm.monthNum ?? 99}:${dm.monthName}`;
+      monthsMap.set(key, { urutan_bulan: dm.monthNum ?? 99, bulan: dm.monthName });
     }
     if (r.regional) regionalSet.add(r.regional);
     if (r.provinsi) provinsiSet.add(r.provinsi);
@@ -141,10 +215,11 @@ export function computeAnalyticsAggregation(params: {
     if (r.kategori_aliansi) allianceCatSet.add(r.kategori_aliansi);
   }
   for (const r of eligibleIssueRows) {
-    if (r.tahun !== null) yearsSet.add(r.tahun);
-    if (r.bulan) {
-      const key = `${r.urutan_bulan ?? 99}:${r.bulan}`;
-      monthsMap.set(key, { urutan_bulan: r.urutan_bulan ?? 99, bulan: r.bulan });
+    const dm = resolveRecordWibDateMeta(r);
+    if (dm.year !== null) yearsSet.add(dm.year);
+    if (dm.monthName) {
+      const key = `${dm.monthNum ?? 99}:${dm.monthName}`;
+      monthsMap.set(key, { urutan_bulan: dm.monthNum ?? 99, bulan: dm.monthName });
     }
     if (r.regional) regionalSet.add(r.regional);
     if (r.provinsi) provinsiSet.add(r.provinsi);
@@ -154,9 +229,10 @@ export function computeAnalyticsAggregation(params: {
   }
 
   const filteredAlliance = eligibleAllianceRows.filter((r) => {
-    if (f.tahun !== undefined && r.tahun !== f.tahun) return false;
-    if (f.urutan_bulan !== undefined && r.urutan_bulan !== f.urutan_bulan) return false;
-    if (!matchesTextFilter(r.bulan, f.bulan)) return false;
+    const dm = resolveRecordWibDateMeta(r);
+    if (f.tahun !== undefined && dm.year !== f.tahun) return false;
+    if (f.urutan_bulan !== undefined && dm.monthNum !== f.urutan_bulan) return false;
+    if (!matchesTextFilter(dm.monthName, f.bulan)) return false;
     if (!matchesTextFilter(r.regional, f.regional)) return false;
     if (!matchesTextFilter(r.provinsi, f.provinsi)) return false;
     if (!matchesTextFilter(r.kp_kpw, f.kp_kpw)) return false;
@@ -165,9 +241,10 @@ export function computeAnalyticsAggregation(params: {
   });
 
   const filteredIssue = eligibleIssueRows.filter((r) => {
-    if (f.tahun !== undefined && r.tahun !== f.tahun) return false;
-    if (f.urutan_bulan !== undefined && r.urutan_bulan !== f.urutan_bulan) return false;
-    if (!matchesTextFilter(r.bulan, f.bulan)) return false;
+    const dm = resolveRecordWibDateMeta(r);
+    if (f.tahun !== undefined && dm.year !== f.tahun) return false;
+    if (f.urutan_bulan !== undefined && dm.monthNum !== f.urutan_bulan) return false;
+    if (!matchesTextFilter(dm.monthName, f.bulan)) return false;
     if (!matchesTextFilter(r.regional, f.regional)) return false;
     if (!matchesTextFilter(r.provinsi, f.provinsi)) return false;
     if (!matchesTextFilter(r.kp_kpw, f.kp_kpw)) return false;
@@ -201,26 +278,27 @@ export function computeAnalyticsAggregation(params: {
 
   for (const r of filteredAlliance) {
     distinctAllianceEvents.add(r.id_unras);
+    const dm = resolveRecordWibDateMeta(r);
 
-    if (r.tanggal_kejadian) {
-      if (!minDate || r.tanggal_kejadian < minDate) minDate = r.tanggal_kejadian;
-      if (!maxDate || r.tanggal_kejadian > maxDate) maxDate = r.tanggal_kejadian;
+    if (dm.date) {
+      if (!minDate || dm.date < minDate) minDate = dm.date;
+      if (!maxDate || dm.date > maxDate) maxDate = dm.date;
 
-      let dateSet = timelineMap.get(r.tanggal_kejadian);
+      let dateSet = timelineMap.get(dm.date);
       if (!dateSet) {
         dateSet = new Set<string>();
-        timelineMap.set(r.tanggal_kejadian, dateSet);
+        timelineMap.set(dm.date, dateSet);
       }
       dateSet.add(r.id_unras);
     }
 
-    const monthNum = r.urutan_bulan ?? 99;
-    const monthName = normLabel(r.bulan, monthNum <= 12 ? `Bulan ${monthNum}` : "Tidak Diketahui");
-    const monthKey = `${r.tahun ?? 0}-${String(monthNum).padStart(2, "0")}-${monthName}`;
+    const monthNum = dm.monthNum ?? 99;
+    const monthName = normLabel(dm.monthName, monthNum <= 12 ? `Bulan ${monthNum}` : "Tidak Diketahui");
+    const monthKey = `${dm.year ?? 0}-${String(monthNum).padStart(2, "0")}-${monthName}`;
     let mEntry = monthlyMap.get(monthKey);
     if (!mEntry) {
       mEntry = {
-        tahun: r.tahun,
+        tahun: dm.year,
         urutan_bulan: monthNum,
         bulan: monthName,
         event_ids: new Set<string>(),
@@ -256,14 +334,15 @@ export function computeAnalyticsAggregation(params: {
 
   for (const r of filteredIssue) {
     distinctIssueEvents.add(r.id_unras);
+    const dm = resolveRecordWibDateMeta(r);
 
-    const monthNum = r.urutan_bulan ?? 99;
-    const monthName = normLabel(r.bulan, monthNum <= 12 ? `Bulan ${monthNum}` : "Tidak Diketahui");
-    const monthKey = `${r.tahun ?? 0}-${String(monthNum).padStart(2, "0")}-${monthName}`;
+    const monthNum = dm.monthNum ?? 99;
+    const monthName = normLabel(dm.monthName, monthNum <= 12 ? `Bulan ${monthNum}` : "Tidak Diketahui");
+    const monthKey = `${dm.year ?? 0}-${String(monthNum).padStart(2, "0")}-${monthName}`;
     let mEntry = monthlyMap.get(monthKey);
     if (!mEntry) {
       mEntry = {
-        tahun: r.tahun,
+        tahun: dm.year,
         urutan_bulan: monthNum,
         bulan: monthName,
         event_ids: new Set<string>(),

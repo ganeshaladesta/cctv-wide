@@ -79,6 +79,7 @@ function makeAllianceRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-03-15",
+    "ISO": "2026-03-15T09:00:00",
     "Realisasi": "Terlaksana",
     "Tujuan": "Kementerian Ketenagakerjaan",
     ...overrides
@@ -101,6 +102,7 @@ function makeIssueRow(overrides = {}) {
     "Provinsi": "DKI Jakarta",
     "Lokasi": "Patung Kuda",
     "Tanggal Kejadian": "2026-03-15",
+    "ISO": "2026-03-15T09:00:00",
     "Realisasi": "Terlaksana",
     "Tujuan": "Kementerian Ketenagakerjaan",
     "Kategori Aliansi": "Buruh",
@@ -209,6 +211,7 @@ test("reports warnings for invalid dates/categories and blocking errors for miss
     makeAllianceRow({
       "ID UNRAS": "UNR-WARN",
       "Tanggal Kejadian": "2026-02-31",
+      "ISO": "2026-02-31T10:00:00",
       "KATEGORI ALIANSI": ""
     })
   ]);

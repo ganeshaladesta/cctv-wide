@@ -23,6 +23,7 @@ export const EXPECTED_ALLIANCE_HEADERS = [
   "Provinsi",
   "Lokasi",
   "Tanggal Kejadian",
+  "ISO",
   "Realisasi",
   "Tujuan"
 ] as const;
@@ -41,6 +42,7 @@ export const EXPECTED_ISSUE_HEADERS = [
   "Provinsi",
   "Lokasi",
   "Tanggal Kejadian",
+  "ISO",
   "Realisasi",
   "Tujuan",
   "Kategori Aliansi"
@@ -305,6 +307,169 @@ function trimOrNull(val: string): string | null {
   return t === "" ? null : t;
 }
 
+const INDONESIAN_MONTH_NAMES = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember"
+] as const;
+
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+export interface ParsedIsoWibResult {
+  valid: boolean;
+  wibDate: string | null;
+  wibTimestamp: string | null;
+  wibYear: number | null;
+  wibMonth: number | null;
+  wibMonthName: string | null;
+  rawIso: string | null;
+}
+
+/**
+ * Strictly parses an ISO 8601 timestamp from the authoritative `ISO` column.
+ * - Rejects legacy date strings (e.g. "24-Jan-2022") and invalid calendar dates (e.g. "2026-02-30T10:00:00").
+ * - Interprets timezone-less timestamps as Asia/Jakarta (WIB, +07:00).
+ * - Preserves the exact instant for Z or explicit +/-HH:MM offsets and converts to WIB.
+ */
+export function parseAnalyticsIsoTimestamp(raw: string): ParsedIsoWibResult {
+  const s = raw.trim();
+  if (!s) {
+    return {
+      valid: false,
+      wibDate: null,
+      wibTimestamp: null,
+      wibYear: null,
+      wibMonth: null,
+      wibMonthName: null,
+      rawIso: null
+    };
+  }
+
+  const m = s.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))?$/
+  );
+  if (!m) {
+    return {
+      valid: false,
+      wibDate: null,
+      wibTimestamp: null,
+      wibYear: null,
+      wibMonth: null,
+      wibMonthName: null,
+      rawIso: s
+    };
+  }
+
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = Number(m[6]);
+  const tzPart = m[8];
+
+  if (
+    year < 1900 ||
+    year > 2100 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return {
+      valid: false,
+      wibDate: null,
+      wibTimestamp: null,
+      wibYear: null,
+      wibMonth: null,
+      wibMonthName: null,
+      rawIso: s
+    };
+  }
+
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return {
+      valid: false,
+      wibDate: null,
+      wibTimestamp: null,
+      wibYear: null,
+      wibMonth: null,
+      wibMonthName: null,
+      rawIso: s
+    };
+  }
+
+  let offsetMinutes = 7 * 60; // Default policy: timezone-less timestamps are Asia/Jakarta (WIB)
+  if (tzPart) {
+    if (tzPart === "Z") {
+      offsetMinutes = 0;
+    } else {
+      const sign = m[9] === "+" ? 1 : -1;
+      const offHour = Number(m[10]);
+      const offMin = Number(m[11]);
+      if (offHour > 23 || offMin > 59) {
+        return {
+          valid: false,
+          wibDate: null,
+          wibTimestamp: null,
+          wibYear: null,
+          wibMonth: null,
+          wibMonthName: null,
+          rawIso: s
+        };
+      }
+      offsetMinutes = sign * (offHour * 60 + offMin);
+    }
+  }
+
+  const utcMs =
+    Date.UTC(year, month - 1, day, hour, minute, second) - offsetMinutes * 60_000;
+  const wib = new Date(utcMs + WIB_OFFSET_MS);
+  const wibYear = wib.getUTCFullYear();
+  const wibMonth = wib.getUTCMonth() + 1;
+  const wibDay = wib.getUTCDate();
+  const wibHour = wib.getUTCHours();
+  const wibMin = wib.getUTCMinutes();
+  const wibSec = wib.getUTCSeconds();
+
+  const yyyy = String(wibYear).padStart(4, "0");
+  const mm = String(wibMonth).padStart(2, "0");
+  const dd = String(wibDay).padStart(2, "0");
+  const hh = String(wibHour).padStart(2, "0");
+  const mi = String(wibMin).padStart(2, "0");
+  const ss = String(wibSec).padStart(2, "0");
+
+  return {
+    valid: true,
+    wibDate: `${yyyy}-${mm}-${dd}`,
+    wibTimestamp: `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}+07:00`,
+    wibYear,
+    wibMonth,
+    wibMonthName: INDONESIAN_MONTH_NAMES[wibMonth - 1],
+    rawIso: s
+  };
+}
+
 /**
  * Validates and normalizes calendar dates (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, YYYY/MM/DD)
  * without UTC timezone shift or silent calendar rollover (e.g. rejects 2026-02-31).
@@ -516,17 +681,19 @@ export function validateAnalyticsCsvPair(params: {
       aIdCounts.set(idUnras, (aIdCounts.get(idUnras) || 0) + 1);
     }
 
-    const rawDate = getColumnValue(rawRow, "Tanggal Kejadian");
-    const parsedDate = parseAnalyticsCalendarDate(rawDate);
-    if (!parsedDate.valid) {
-      aInvalidDates.push({ row_number: rowNumber, raw_value: rawDate });
+    const rawIso = getColumnValue(rawRow, "ISO");
+    const parsedIso = parseAnalyticsIsoTimestamp(rawIso);
+    if (!parsedIso.valid) {
+      aInvalidDates.push({ row_number: rowNumber, raw_value: rawIso });
       warnings.push({
         severity: "warning",
         dataset: "alliance",
         code: "INVALID_DATE",
         row_number: rowNumber,
-        value: rawDate,
-        message: `Tanggal Kejadian tidak valid pada baris ${rowNumber} aliansi.csv: '${rawDate}'`
+        value: rawIso,
+        message: rawIso.trim()
+          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} aliansi.csv: '${rawIso}'`
+          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} aliansi.csv.`
       });
     }
 
@@ -581,16 +748,16 @@ export function validateAnalyticsCsvPair(params: {
       tuntutan: trimOrNull(getColumnValue(rawRow, "Tuntutan")),
       jumlah_massa: massa.valid && massa.value !== null && massa.value >= 0 ? massa.value : null,
       lokasi_unras_v2: trimOrNull(getColumnValue(rawRow, "lokasi_unras_v2")),
-      tahun: tahun.valid ? tahun.value : null,
-      urutan_bulan: urutanBulan.valid ? urutanBulan.value : null,
-      bulan: trimOrNull(getColumnValue(rawRow, "Bulan")),
+      tahun: parsedIso.valid ? parsedIso.wibYear : (tahun.valid ? tahun.value : null),
+      urutan_bulan: parsedIso.valid ? parsedIso.wibMonth : (urutanBulan.valid ? urutanBulan.value : null),
+      bulan: parsedIso.valid ? parsedIso.wibMonthName : trimOrNull(getColumnValue(rawRow, "Bulan")),
       kategori_kejadian: trimOrNull(getColumnValue(rawRow, "Kategori Kejadian")),
       kp_kpw: trimOrNull(getColumnValue(rawRow, "KP/KPw")),
       regional: trimOrNull(getColumnValue(rawRow, "Regional")),
       provinsi: trimOrNull(getColumnValue(rawRow, "Provinsi")),
       lokasi: trimOrNull(getColumnValue(rawRow, "Lokasi")),
-      tanggal_kejadian: parsedDate.date,
-      tanggal_raw: trimOrNull(rawDate),
+      tanggal_kejadian: parsedIso.wibDate,
+      tanggal_raw: parsedIso.rawIso,
       realisasi: trimOrNull(getColumnValue(rawRow, "Realisasi")),
       tujuan: trimOrNull(getColumnValue(rawRow, "Tujuan")),
       raw_row: rawRow
@@ -626,17 +793,19 @@ export function validateAnalyticsCsvPair(params: {
       iDetailIdCounts.set(idDetailIsu, (iDetailIdCounts.get(idDetailIsu) || 0) + 1);
     }
 
-    const rawDate = getColumnValue(rawRow, "Tanggal Kejadian");
-    const parsedDate = parseAnalyticsCalendarDate(rawDate);
-    if (!parsedDate.valid) {
-      iInvalidDates.push({ row_number: rowNumber, raw_value: rawDate });
+    const rawIso = getColumnValue(rawRow, "ISO");
+    const parsedIso = parseAnalyticsIsoTimestamp(rawIso);
+    if (!parsedIso.valid) {
+      iInvalidDates.push({ row_number: rowNumber, raw_value: rawIso });
       warnings.push({
         severity: "warning",
         dataset: "issue",
         code: "INVALID_DATE",
         row_number: rowNumber,
-        value: rawDate,
-        message: `Tanggal Kejadian tidak valid pada baris ${rowNumber} isu.csv: '${rawDate}'`
+        value: rawIso,
+        message: rawIso.trim()
+          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} isu.csv: '${rawIso}'`
+          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} isu.csv.`
       });
     }
 
@@ -668,15 +837,15 @@ export function validateAnalyticsCsvPair(params: {
       urutan_tuntutan: urutanTuntutan.valid ? urutanTuntutan.value : null,
       butir_tuntutan: trimOrNull(getColumnValue(rawRow, "Butir Tuntutan")),
       kategori_isu: kategoriIsu,
-      urutan_bulan: urutanBulan.valid ? urutanBulan.value : null,
-      bulan: trimOrNull(getColumnValue(rawRow, "Bulan")),
-      tahun: tahun.valid ? tahun.value : null,
+      urutan_bulan: parsedIso.valid ? parsedIso.wibMonth : (urutanBulan.valid ? urutanBulan.value : null),
+      bulan: parsedIso.valid ? parsedIso.wibMonthName : trimOrNull(getColumnValue(rawRow, "Bulan")),
+      tahun: parsedIso.valid ? parsedIso.wibYear : (tahun.valid ? tahun.value : null),
       kp_kpw: trimOrNull(getColumnValue(rawRow, "KP/KPw")),
       regional: trimOrNull(getColumnValue(rawRow, "Regional")),
       provinsi: trimOrNull(getColumnValue(rawRow, "Provinsi")),
       lokasi: trimOrNull(getColumnValue(rawRow, "Lokasi")),
-      tanggal_kejadian: parsedDate.date,
-      tanggal_raw: trimOrNull(rawDate),
+      tanggal_kejadian: parsedIso.wibDate,
+      tanggal_raw: parsedIso.rawIso,
       realisasi: trimOrNull(getColumnValue(rawRow, "Realisasi")),
       tujuan: trimOrNull(getColumnValue(rawRow, "Tujuan")),
       kategori_aliansi: trimOrNull(getColumnValue(rawRow, "Kategori Aliansi")),

@@ -345,22 +345,22 @@ test("13-14. Status mapping mismatch blocks publication, and rollback restores o
 
     const v1 = await publishPair(
       [
-        { "ID UNRAS": "UNR-V1-OK", "KATEGORI ALIANSI": "Buruh", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-10", "Realisasi": "Audiensi" },
-        { "ID UNRAS": "UNR-V1-NO", "KATEGORI ALIANSI": "Buruh", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-11", "Realisasi": "Batal" }
+        { "ID UNRAS": "UNR-V1-OK", "KATEGORI ALIANSI": "Buruh", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-10", "ISO": "2026-06-10T09:00:00", "Realisasi": "Audiensi" },
+        { "ID UNRAS": "UNR-V1-NO", "KATEGORI ALIANSI": "Buruh", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-11", "ISO": "2026-06-11T09:00:00", "Realisasi": "Batal" }
       ],
       [
-        { "ID DETAIL ISU": "I1", "ID UNRAS": "UNR-V1-OK", "Kategori Isu": "Upah", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-10", "Realisasi": "" }
+        { "ID DETAIL ISU": "I1", "ID UNRAS": "UNR-V1-OK", "Kategori Isu": "Upah", "Tahun": "2026", "Urutan Bulan": "6", "Bulan": "Juni", "Tanggal Kejadian": "2026-06-10", "ISO": "2026-06-10T09:00:00", "Realisasi": "" }
       ]
     );
     assert.equal(v1.version_number, 1);
 
     const v2 = await publishPair(
       [
-        { "ID UNRAS": "UNR-V2-A", "KATEGORI ALIANSI": "Mahasiswa", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-01", "Realisasi": "Mediasi" },
-        { "ID UNRAS": "UNR-V2-B", "KATEGORI ALIANSI": "Mahasiswa", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-02", "Realisasi": "Dialihkan" }
+        { "ID UNRAS": "UNR-V2-A", "KATEGORI ALIANSI": "Mahasiswa", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-01", "ISO": "2026-09-01T09:00:00", "Realisasi": "Mediasi" },
+        { "ID UNRAS": "UNR-V2-B", "KATEGORI ALIANSI": "Mahasiswa", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-02", "ISO": "2026-09-02T09:00:00", "Realisasi": "Dialihkan" }
       ],
       [
-        { "ID DETAIL ISU": "I2", "ID UNRAS": "UNR-V2-A", "Kategori Isu": "Pendidikan", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-01", "Realisasi": "Mediasi" }
+        { "ID DETAIL ISU": "I2", "ID UNRAS": "UNR-V2-A", "Kategori Isu": "Pendidikan", "Tahun": "2026", "Urutan Bulan": "9", "Bulan": "September", "Tanggal Kejadian": "2026-09-01", "ISO": "2026-09-01T09:00:00", "Realisasi": "Mediasi" }
       ]
     );
     assert.equal(v2.version_number, 2);
