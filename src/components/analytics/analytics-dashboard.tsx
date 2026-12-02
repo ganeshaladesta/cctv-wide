@@ -193,21 +193,21 @@ export function AnalyticsDashboard() {
           <div className="h-10 w-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
             <BarChart3 className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-white">
-                Analisis Dinamika Unjuk Rasa Tahun 2026
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                ANALISIS DINAMIKA UNJUK RASA TAHUN 2026
               </h1>
               {pub && (
-                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-emerald-300">
+                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-emerald-300 shrink-0">
                   Edisi v{pub.version_number}
                 </span>
               )}
             </div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-sky-400 mt-0.5">
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-sky-400 mt-1">
               {OFFICIAL_UNRAS_2026_NARRATIVE.mainTheme}
-            </p>
-            <p className="text-xs text-slate-300 mt-0.5">
+            </h2>
+            <p className="text-xs text-slate-300 mt-1">
               {OFFICIAL_UNRAS_2026_NARRATIVE.subtitle}
               {g?.dataset_period?.start_date && g?.dataset_period?.end_date && (
                 <>

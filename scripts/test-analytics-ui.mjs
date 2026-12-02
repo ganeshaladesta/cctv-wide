@@ -106,10 +106,12 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
   );
 
   assert.match(dashboardSrc, /new AbortController\(\)/);
-  assert.match(dashboardSrc, /Analisis Dinamika Unjuk Rasa Tahun 2026/);
   assert.match(dashboardSrc, /canImportAnalytics\(userRole\)/);
   assert.match(dashboardSrc, /href="\/analytics\/manage"/);
   assert.match(dashboardSrc, /Manajemen Dataset/);
+  assert.equal((dashboardSrc.match(/<h1\b/g) ?? []).length, 1);
+  assert.match(dashboardSrc, /<h1[^>]*>[\s\S]*?ANALISIS DINAMIKA UNJUK RASA TAHUN 2026[\s\S]*?<\/h1>/);
+  assert.match(dashboardSrc, /<h2[^>]*>[\s\S]*?OFFICIAL_UNRAS_2026_NARRATIVE\.mainTheme[\s\S]*?<\/h2>/);
   assert.doesNotMatch(dashboardSrc, /supabase\.from\(|createSupabaseBrowserClient/);
   // Technical/administrative content must NOT exist on executive /analytics page
   assert.doesNotMatch(
