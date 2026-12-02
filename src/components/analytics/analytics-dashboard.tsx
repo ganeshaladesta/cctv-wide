@@ -8,7 +8,6 @@ import {
   Compass,
   Database,
   FileText,
-  Filter,
   Layers,
   RefreshCw,
   ShieldAlert,
@@ -16,11 +15,11 @@ import {
 } from "lucide-react";
 import type { UserRole } from "@/lib/types/protests";
 import {
-  EMPTY_ANALYTICS_FILTERS,
   OFFICIAL_UNRAS_2026_NARRATIVE,
   buildTwelveMonthSeries,
   canImportAnalytics,
   computeWavePeak,
+  getDefaultExecutiveAnalyticsFilters,
   type AnalyticsFilterState,
   type AnalyticsInfographicsData
 } from "@/lib/analytics-ui";
@@ -35,14 +34,14 @@ import {
 } from "@/lib/analytics-cache";
 
 export function AnalyticsDashboard() {
-  const initialInfographics = getInfographicsCacheState(EMPTY_ANALYTICS_FILTERS);
+  const [filters] = useState<AnalyticsFilterState>(() =>
+    getDefaultExecutiveAnalyticsFilters()
+  );
+  const initialInfographics = getInfographicsCacheState(filters);
   const initialAuthMe = getAuthMeCacheState();
 
   const [userRole, setUserRole] = useState<UserRole | null>(
     initialAuthMe.data?.role ?? null
-  );
-  const [filters, setFilters] = useState<AnalyticsFilterState>(
-    EMPTY_ANALYTICS_FILTERS
   );
   const [infographicsData, setInfographicsData] =
     useState<AnalyticsInfographicsData | null>(initialInfographics.data);
@@ -258,139 +257,6 @@ export function AnalyticsDashboard() {
         </div>
       )}
 
-      {/* Filter Bar */}
-      {g && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              <Filter className="w-3.5 h-3.5 text-sky-400" />
-              <span>Filter Analisis</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFilters(EMPTY_ANALYTICS_FILTERS)}
-              className="text-xs text-sky-400 hover:text-sky-300"
-            >
-              Reset Filter
-            </button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-            <select
-              aria-label="Filter Tahun"
-              value={filters.tahun}
-              onChange={(e) => setFilters((f) => ({ ...f, tahun: e.target.value }))}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Tahun</option>
-              {g.available_filters.tahun.map((y) => (
-                <option key={y} value={String(y)}>
-                  {y}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter Bulan"
-              value={filters.urutan_bulan}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, urutan_bulan: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Bulan</option>
-              {g.available_filters.bulan.map((m) => (
-                <option
-                  key={`${m.urutan_bulan}-${m.bulan}`}
-                  value={String(m.urutan_bulan)}
-                >
-                  {m.bulan}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter Regional"
-              value={filters.regional}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, regional: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Regional</option>
-              {g.available_filters.regional.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter Provinsi"
-              value={filters.provinsi}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, provinsi: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Provinsi</option>
-              {g.available_filters.provinsi.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter KP/KPw"
-              value={filters.kp_kpw}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, kp_kpw: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua KP/KPw</option>
-              {g.available_filters.kp_kpw.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter Kategori Aliansi"
-              value={filters.kategori_aliansi}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, kategori_aliansi: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Aliansi</option>
-              {g.available_filters.kategori_aliansi.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter Kategori Isu"
-              value={filters.kategori_isu}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, kategori_isu: e.target.value }))
-              }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-slate-200"
-            >
-              <option value="">Semua Isu</option>
-              {g.available_filters.kategori_isu.map((i) => (
-                <option key={i} value={i}>
-                  {i}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-
       {/* Loading Skeleton */}
       {loadingInfographics && !g && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -403,7 +269,7 @@ export function AnalyticsDashboard() {
         </div>
       )}
 
-      {/* Empty State */}
+      {/* Empty State: No active publication */}
       {!loadingInfographics && !g && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-10 text-center space-y-3">
           <Layers className="w-8 h-8 text-slate-500 mx-auto" />
@@ -416,8 +282,31 @@ export function AnalyticsDashboard() {
         </div>
       )}
 
+      {/* Empty State: Active publication has no data for current WIB year */}
+      {!loadingInfographics &&
+        g &&
+        g.totals.total_distinct_events === 0 &&
+        g.totals.total_alliance_rows === 0 &&
+        g.totals.total_issue_details === 0 && (
+          <div
+            data-testid="analytics-empty-year-state"
+            className="rounded-2xl border border-slate-800 bg-slate-900/80 p-10 text-center space-y-3"
+          >
+            <Layers className="w-8 h-8 text-slate-500 mx-auto" />
+            <h2 className="text-base font-semibold text-white">
+              Data Analisis Tahun {filters.tahun} Belum Tersedia
+            </h2>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Belum ada data unjuk rasa terealisasi yang dipublikasikan untuk tahun {filters.tahun}.
+            </p>
+          </div>
+        )}
+
       {/* Executive Analytical Sections */}
-      {g && (
+      {g &&
+        (g.totals.total_distinct_events > 0 ||
+          g.totals.total_alliance_rows > 0 ||
+          g.totals.total_issue_details > 0) && (
         <>
           {/* 1. Executive KPI Summary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">

@@ -20,6 +20,30 @@ export const EMPTY_ANALYTICS_FILTERS: AnalyticsFilterState = {
   kategori_isu: ""
 };
 
+/**
+ * Returns the 4-digit calendar year in WIB (Asia/Jakarta), independent of
+ * browser/host local timezone or UTC.
+ */
+export function getCurrentWibYear(now: Date | number = new Date()): string {
+  const date = typeof now === "number" ? new Date(now) : now;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric"
+  }).format(date);
+}
+
+/**
+ * Default executive dashboard scope: current WIB year, all months/regions/categories.
+ */
+export function getDefaultExecutiveAnalyticsFilters(
+  now: Date | number = new Date()
+): AnalyticsFilterState {
+  return {
+    ...EMPTY_ANALYTICS_FILTERS,
+    tahun: getCurrentWibYear(now)
+  };
+}
+
 export interface MonthlyEventItem {
   tahun: number | null;
   urutan_bulan: number;

@@ -12,8 +12,11 @@ import {
   canRollbackAnalytics,
   computeWavePeak,
   formatShortHash,
+  getCurrentWibYear,
+  getDefaultExecutiveAnalyticsFilters,
   mapAnalyticsApiError
 } from "../src/lib/analytics-ui.ts";
+import { computeAnalyticsAggregation } from "../src/lib/analytics-service.ts";
 
 enableSafeLocalTestMode("analytics-ui");
 
@@ -261,6 +264,136 @@ test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Comma
   for (const tab of ["map", "protests", "multiview", "directory", "provinces", "favorites"]) {
     assert.ok(ccSrc.includes(`tab: "${tab}"`), `Command Center workspace tab ${tab} should exist`);
   }
+});
+
+test("9. Executive dashboard removes Filter Analisis panel, defaults to current WIB year, and never falls back to other years", () => {
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
+    "utf8"
+  );
+
+  // Filter panel and Reset Filter removed from executive dashboard
+  assert.doesNotMatch(dashboardSrc, /Filter Analisis|Reset Filter|aria-label="Filter /);
+  assert.match(dashboardSrc, /getDefaultExecutiveAnalyticsFilters/);
+  assert.match(dashboardSrc, /analytics-empty-year-state/);
+
+  // WIB year boundary: Dec 31 23:59:59 WIB vs Jan 1 00:00:00 WIB
+  assert.equal(getCurrentWibYear(new Date("2025-12-31T16:59:59.000Z")), "2025");
+  assert.equal(getCurrentWibYear(new Date("2025-12-31T17:00:00.000Z")), "2026");
+  assert.equal(getCurrentWibYear(new Date("2026-12-31T16:59:59.999Z")), "2026");
+  assert.equal(getCurrentWibYear(new Date("2026-12-31T17:00:00.000Z")), "2027");
+
+  // Default executive filters scope strictly to current WIB year with all months/regions/categories open
+  const defaultFilters = getDefaultExecutiveAnalyticsFilters(
+    new Date("2026-06-15T12:00:00.000Z")
+  );
+  assert.deepEqual(defaultFilters, {
+    tahun: "2026",
+    urutan_bulan: "",
+    regional: "",
+    provinsi: "",
+    kp_kpw: "",
+    kategori_aliansi: "",
+    kategori_isu: ""
+  });
+  assert.equal(
+    buildAnalyticsInfographicsUrl(defaultFilters),
+    "/api/analytics/infographics?tahun=2026"
+  );
+
+  // Aggregation scoped to current year includes all months/regions/categories, enforces eligible statuses, and never falls back to 2025
+  const allianceRows = [
+    {
+      id_unras: "U2025",
+      tanggal: "2025-12-31",
+      iso: "2025-12-31T16:59:00Z",
+      tahun: 2025,
+      urutan_bulan: 12,
+      bulan: "Desember",
+      regional: "Jawa",
+      provinsi: "DKI Jakarta",
+      kp_kpw: "KP",
+      kategori_aliansi: "Buruh",
+      realisasi: "Terealisasi"
+    },
+    {
+      id_unras: "U2026A",
+      tanggal: "2026-01-01",
+      iso: "2025-12-31T17:00:00Z",
+      tahun: 2026,
+      urutan_bulan: 1,
+      bulan: "Januari",
+      regional: "Sumatera",
+      provinsi: "Sumatera Utara",
+      kp_kpw: "KPw Sumut",
+      kategori_aliansi: "Mahasiswa",
+      realisasi: "Mediasi"
+    },
+    {
+      id_unras: "U2026B",
+      tanggal: "2026-12-01",
+      iso: "2026-12-01T08:00:00+07:00",
+      tahun: 2026,
+      urutan_bulan: 12,
+      bulan: "Desember",
+      regional: "Kalimantan",
+      provinsi: "Kalimantan Timur",
+      kp_kpw: "KPw Kaltim",
+      kategori_aliansi: "Ormas",
+      realisasi: "Batal"
+    }
+  ];
+  const issueRows = [
+    {
+      id_detail_isu: "I2025",
+      id_unras: "U2025",
+      tanggal: "2025-12-31",
+      iso: "2025-12-31T16:59:00Z",
+      tahun: 2025,
+      urutan_bulan: 12,
+      bulan: "Desember",
+      regional: "Jawa",
+      provinsi: "DKI Jakarta",
+      kp_kpw: "KP",
+      kategori_aliansi: "Buruh",
+      kategori_isu: "Upah",
+      realisasi: "Terealisasi"
+    },
+    {
+      id_detail_isu: "I2026A",
+      id_unras: "U2026A",
+      tanggal: "2026-01-01",
+      iso: "2025-12-31T17:00:00Z",
+      tahun: 2026,
+      urutan_bulan: 1,
+      bulan: "Januari",
+      regional: "Sumatera",
+      provinsi: "Sumatera Utara",
+      kp_kpw: "KPw Sumut",
+      kategori_aliansi: "Mahasiswa",
+      kategori_isu: "Kebijakan",
+      realisasi: "Mediasi"
+    }
+  ];
+
+  // Year 2026 includes Jan 1 00:00 WIB (U2026A), excludes 2025 (U2025), and excludes ineligible status (U2026B)
+  const agg2026 = computeAnalyticsAggregation({
+    allianceRows,
+    issueRows,
+    filters: { tahun: 2026 }
+  });
+  assert.equal(agg2026.totals.total_distinct_events, 1);
+  assert.equal(agg2026.totals.total_issue_details, 1);
+
+  // Year 2027 has no data -> returns 0, never falls back to 2025 or 2026
+  const agg2027 = computeAnalyticsAggregation({
+    allianceRows,
+    issueRows,
+    filters: { tahun: 2027 }
+  });
+  assert.equal(agg2027.totals.total_distinct_events, 0);
+  assert.equal(agg2027.totals.total_alliance_rows, 0);
+  assert.equal(agg2027.totals.total_issue_details, 0);
 });
 
 
