@@ -5,7 +5,10 @@ import {
   type AuthResolverDeps
 } from "@/lib/auth-roles";
 import { MAX_ANALYTICS_CSV_BYTES } from "@/lib/analytics-csv-parser";
-import { stageAnalyticsCsvPair } from "@/lib/analytics-staging";
+import {
+  deleteStagedAnalyticsImport,
+  stageAnalyticsCsvPair
+} from "@/lib/analytics-staging";
 import {
   activateAnalyticsPublication,
   getActiveAnalyticsInfographics,
@@ -110,12 +113,17 @@ export async function handleAnalyticsValidatePost(
     });
 
     if (!result.ok) {
+      const mismatchErr = result.validation.blocking_errors.find(
+        (e) => e.code === "FILE_TYPE_MISMATCH"
+      );
       return NextResponse.json(
         {
           success: false,
           staged: false,
-          error: "Validasi CSV gagal. Perbaiki error sebelum staging.",
-          code: "VALIDATION_FAILED",
+          error: mismatchErr
+            ? mismatchErr.message
+            : "Validasi CSV gagal. Perbaiki error sebelum staging.",
+          code: mismatchErr ? "FILE_TYPE_MISMATCH" : "VALIDATION_FAILED",
           blocking_errors: result.validation.blocking_errors,
           warnings: result.validation.warnings,
           alliance_summary: result.validation.alliance_summary,
@@ -338,5 +346,46 @@ export async function handleAnalyticsPublicationActivatePost(
   }
 
   return NextResponse.json({ success: true, data: result.data });
+}
+
+export async function handleAnalyticsStagingDelete(
+  request: NextRequest,
+  importId: string,
+  deps?: AnalyticsHandlerDeps
+) {
+  const auth = await requireRole(["admin", "operator"], request, deps?.authDeps);
+  if (!auth.ok) return authErrorResponse(auth);
+
+  const pairImportId = request.nextUrl.searchParams.get("pair_id");
+  try {
+    const result = await deleteStagedAnalyticsImport({
+      importId,
+      pairImportId,
+      actor: { id: auth.user.id, role: auth.user.role },
+      sqliteDb: deps?.serviceDeps?.sqliteDb,
+      supabase: deps?.serviceDeps?.supabase
+    });
+
+    if (!result.ok) {
+      return NextResponse.json(
+        { success: false, error: result.error, code: result.code },
+        { status: result.status }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      deleted_ids: result.deleted_ids
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : "Gagal menghapus staging analytics.",
+        code: "STAGING_DELETE_FAILED"
+      },
+      { status: 500 }
+    );
+  }
 }
 

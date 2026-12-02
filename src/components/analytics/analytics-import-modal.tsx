@@ -9,7 +9,8 @@ import {
   XCircle,
   X,
   Loader2,
-  ShieldCheck
+  ShieldCheck,
+  Trash2
 } from "lucide-react";
 import {
   formatShortHash,
@@ -32,6 +33,8 @@ export function AnalyticsImportModal({
   const [issueFile, setIssueFile] = useState<File | null>(null);
   const [validating, setValidating] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [deletingStaging, setDeletingStaging] = useState(false);
+  const [confirmDeleteStaging, setConfirmDeleteStaging] = useState(false);
   const [validation, setValidation] = useState<AnalyticsValidateResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -46,12 +49,54 @@ export function AnalyticsImportModal({
     setSuccessMsg(null);
     setValidating(false);
     setPublishing(false);
+    setDeletingStaging(false);
+    setConfirmDeleteStaging(false);
   }
 
   function handleClose() {
-    if (validating || publishing) return;
+    if (validating || publishing || deletingStaging) return;
     resetModalState();
     onClose();
+  }
+
+  async function handleDeleteStaging() {
+    if (
+      deletingStaging ||
+      publishing ||
+      validating ||
+      !validation?.staged ||
+      !validation.alliance_import_id
+    ) {
+      return;
+    }
+
+    setDeletingStaging(true);
+    setErrorMsg(null);
+    try {
+      const qs = validation.issue_import_id
+        ? `?pair_id=${encodeURIComponent(validation.issue_import_id)}`
+        : "";
+      const res = await fetch(
+        `/api/analytics/import/staging/${encodeURIComponent(validation.alliance_import_id)}${qs}`,
+        {
+          method: "DELETE",
+          credentials: "same-origin"
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(mapAnalyticsApiError(res.status, json.error));
+        return;
+      }
+
+      setValidation(null);
+      setConfirmDeleteStaging(false);
+      setSuccessMsg("Dataset staging berhasil dihapus.");
+    } catch {
+      setErrorMsg("Gagal menghapus dataset staging.");
+    } finally {
+      setDeletingStaging(false);
+    }
   }
 
   async function handleValidate(e: React.FormEvent) {
@@ -346,30 +391,70 @@ export function AnalyticsImportModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={validating || publishing}
-              className="rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 disabled:opacity-50"
-            >
-              Tutup
-            </button>
-            <button
-              type="button"
-              onClick={handlePublish}
-              disabled={!canPublish}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {publishing ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Mempublikasikan...
-                </>
-              ) : (
-                "Publikasikan Versi Baru"
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+            <div>
+              {validation?.staged && validation.alliance_import_id && !successMsg && (
+                confirmDeleteStaging ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-rose-300">Hapus staging ini?</span>
+                    <button
+                      type="button"
+                      data-testid="analytics-confirm-delete-staging"
+                      onClick={handleDeleteStaging}
+                      disabled={deletingStaging || publishing}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {deletingStaging && <Loader2 className="w-3 h-3 animate-spin" />}
+                      Ya, Hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteStaging(false)}
+                      disabled={deletingStaging}
+                      className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="analytics-delete-staging"
+                    onClick={() => setConfirmDeleteStaging(true)}
+                    disabled={validating || publishing || deletingStaging}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus Staging
+                  </button>
+                )
               )}
-            </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={validating || publishing || deletingStaging}
+                className="rounded-lg border border-slate-700 bg-slate-800/70 hover:bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 disabled:opacity-50"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={handlePublish}
+                disabled={!canPublish || deletingStaging}
+                className="inline-flex items-center gap-2 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {publishing ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Mempublikasikan...
+                  </>
+                ) : (
+                  "Publikasikan Versi Baru"
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>

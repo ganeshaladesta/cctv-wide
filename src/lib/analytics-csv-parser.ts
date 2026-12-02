@@ -721,6 +721,41 @@ export function validateAnalyticsCsvPair(params: {
     });
   }
 
+  const aHeaderSet = new Set(aParsed.headers.map(normalizeHeaderKey));
+  const iHeaderSet = new Set(iParsed.headers.map(normalizeHeaderKey));
+
+  if (
+    aDecoded.sizeBytes > 0 &&
+    (aHeaderSet.has("id detail isu") ||
+      aHeaderSet.has("kategori isu") ||
+      aHeaderSet.has("butir tuntutan")) &&
+    !aHeaderSet.has("isu yang diangkat")
+  ) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "alliance",
+      code: "FILE_TYPE_MISMATCH",
+      message:
+        "File pada kolom Aliansi tidak sesuai: terdeteksi struktur file Isu (kolom 'ID DETAIL ISU' / 'Kategori Isu'). Pastikan file Aliansi dan Isu tidak tertukar."
+    });
+  }
+
+  if (
+    iDecoded.sizeBytes > 0 &&
+    (iHeaderSet.has("isu yang diangkat") ||
+      iHeaderSet.has("jumlah massa") ||
+      iHeaderSet.has("lokasi_unras_v2")) &&
+    !iHeaderSet.has("id detail isu")
+  ) {
+    blockingErrors.push({
+      severity: "error",
+      dataset: "issue",
+      code: "FILE_TYPE_MISMATCH",
+      message:
+        "File pada kolom Isu tidak sesuai: terdeteksi struktur file Aliansi (kolom 'ISU YANG DIANGKAT' / 'Jumlah Massa'). Pastikan file Aliansi dan Isu tidak tertukar."
+    });
+  }
+
   const aMissingHeaders = findMissingHeaders(aParsed.headers, EXPECTED_ALLIANCE_HEADERS);
   const iMissingHeaders = findMissingHeaders(iParsed.headers, EXPECTED_ISSUE_HEADERS);
 

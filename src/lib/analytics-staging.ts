@@ -449,3 +449,189 @@ export async function stageAnalyticsCsvPair(
   };
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type DeleteStagedAnalyticsResult =
+  | { ok: true; deleted_ids: string[] }
+  | { ok: false; status: number; code: string; error: string };
+
+/**
+ * Deletes an unpublished staging import (and optional paired staging import) atomically.
+ * - Admin can delete any unpublished staging ('staged' | 'failed').
+ * - Operator can delete only their own unpublished staging.
+ * - Never deletes published or archived datasets.
+ */
+export async function deleteStagedAnalyticsImport(params: {
+  importId: string;
+  pairImportId?: string | null;
+  actor: { id: string; role: string };
+  sqliteDb?: DatabaseSync;
+  supabase?: SupabaseClient | null;
+}): Promise<DeleteStagedAnalyticsResult> {
+  const { importId, pairImportId, actor } = params;
+  if (!UUID_REGEX.test(importId)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_STAGING_ID",
+      error: "ID staging tidak valid."
+    };
+  }
+  if (pairImportId && !UUID_REGEX.test(pairImportId)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_STAGING_ID",
+      error: "ID pasangan staging tidak valid."
+    };
+  }
+
+  const targetIds = Array.from(new Set(pairImportId ? [importId, pairImportId] : [importId]));
+
+  if (params.sqliteDb) {
+    const db = params.sqliteDb;
+    const placeholders = targetIds.map(() => "?").join(", ");
+    const rows = db
+      .prepare(
+        `SELECT id, status, uploaded_by_id FROM analytics_imports WHERE id IN (${placeholders})`
+      )
+      .all(...targetIds) as Array<{ id: string; status: string; uploaded_by_id: string }>;
+
+    if (rows.length === 0) {
+      return {
+        ok: false,
+        status: 404,
+        code: "STAGING_NOT_FOUND",
+        error: "Data staging tidak ditemukan."
+      };
+    }
+
+    for (const row of rows) {
+      if (row.status !== "staged" && row.status !== "failed") {
+        return {
+          ok: false,
+          status: 409,
+          code: "CANNOT_DELETE_PUBLISHED",
+          error: "Dataset yang sudah dipublikasikan atau diarsipkan tidak dapat dihapus."
+        };
+      }
+      const pubRef = db
+        .prepare(
+          `SELECT id FROM analytics_publications WHERE alliance_import_id = ? OR issue_import_id = ? LIMIT 1`
+        )
+        .get(row.id, row.id) as { id: string } | undefined;
+      if (pubRef) {
+        return {
+          ok: false,
+          status: 409,
+          code: "CANNOT_DELETE_PUBLISHED",
+          error: "Dataset yang sudah terhubung dengan publikasi tidak dapat dihapus."
+        };
+      }
+      if (actor.role !== "admin" && row.uploaded_by_id !== actor.id) {
+        return {
+          ok: false,
+          status: 403,
+          code: "FORBIDDEN_STAGING_DELETE",
+          error: "Anda hanya dapat menghapus staging milik Anda sendiri."
+        };
+      }
+    }
+
+    const foundIds = rows.map((r) => r.id);
+    const delPlaceholders = foundIds.map(() => "?").join(", ");
+    db.exec("BEGIN IMMEDIATE;");
+    try {
+      db.prepare(`DELETE FROM analytics_alliance_records WHERE import_id IN (${delPlaceholders})`).run(...foundIds);
+      db.prepare(`DELETE FROM analytics_issue_records WHERE import_id IN (${delPlaceholders})`).run(...foundIds);
+      db.prepare(
+        `DELETE FROM analytics_imports WHERE id IN (${delPlaceholders}) AND status IN ('staged', 'failed')`
+      ).run(...foundIds);
+      db.exec("COMMIT;");
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK;");
+      } catch {}
+      throw err;
+    }
+
+    return { ok: true, deleted_ids: foundIds };
+  }
+
+  const supabase = resolveSupabase(params.supabase);
+  if (!supabase) {
+    throw new Error("No database backend configured for analytics staging deletion.");
+  }
+
+  const { data: rows, error: fetchError } = await supabase
+    .from("analytics_imports")
+    .select("id, status, uploaded_by_id")
+    .in("id", targetIds);
+
+  if (fetchError) {
+    throw new Error(`Gagal memeriksa staging: ${fetchError.message}`);
+  }
+  if (!rows || rows.length === 0) {
+    return {
+      ok: false,
+      status: 404,
+      code: "STAGING_NOT_FOUND",
+      error: "Data staging tidak ditemukan."
+    };
+  }
+
+  for (const row of rows as Array<{ id: string; status: string; uploaded_by_id: string }>) {
+    if (row.status !== "staged" && row.status !== "failed") {
+      return {
+        ok: false,
+        status: 409,
+        code: "CANNOT_DELETE_PUBLISHED",
+        error: "Dataset yang sudah dipublikasikan atau diarsipkan tidak dapat dihapus."
+      };
+    }
+    if (actor.role !== "admin" && row.uploaded_by_id !== actor.id) {
+      return {
+        ok: false,
+        status: 403,
+        code: "FORBIDDEN_STAGING_DELETE",
+        error: "Anda hanya dapat menghapus staging milik Anda sendiri."
+      };
+    }
+  }
+
+  const foundIds = (rows as Array<{ id: string }>).map((r) => r.id);
+  const { data: pubRefs, error: pubErr } = await supabase
+    .from("analytics_publications")
+    .select("id")
+    .or(
+      foundIds
+        .map((id) => `alliance_import_id.eq.${id},issue_import_id.eq.${id}`)
+        .join(",")
+    )
+    .limit(1);
+
+  if (pubErr) {
+    throw new Error(`Gagal memeriksa referensi publikasi: ${pubErr.message}`);
+  }
+  if (pubRefs && pubRefs.length > 0) {
+    return {
+      ok: false,
+      status: 409,
+      code: "CANNOT_DELETE_PUBLISHED",
+      error: "Dataset yang sudah terhubung dengan publikasi tidak dapat dihapus."
+    };
+  }
+
+  const { error: delError } = await supabase
+    .from("analytics_imports")
+    .delete()
+    .in("id", foundIds)
+    .in("status", ["staged", "failed"]);
+
+  if (delError) {
+    throw new Error(`Gagal menghapus staging: ${delError.message}`);
+  }
+
+  return { ok: true, deleted_ids: foundIds };
+}
+
