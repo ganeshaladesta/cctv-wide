@@ -38,7 +38,10 @@ import dynamic from "next/dynamic";
 import { ProtestFormModal } from "./protest-form-modal";
 import { UnrasSinglePlayerModal } from "./unras-single-player-modal";
 import { UnrasMultiViewModal } from "./unras-multiview-modal";
-import { submitProtestEditInBackground } from "@/lib/protest-edit-mutation";
+import {
+  executeProtestSummarySave,
+  submitProtestEditInBackground
+} from "@/lib/protest-edit-mutation";
 import {
   fetchSyncStatusDeduped,
   isTerminalSyncStatus,
@@ -591,29 +594,36 @@ export function ProtestDetailModal({
 
   // Save Summary & Coordinates
   const handleSaveSummary = async () => {
+    if (!protestId || savingSummary) return;
     setSavingSummary(true);
     setSaveError(null);
     try {
-      const res = await fetch(`/api/protests/${protestId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
+      await executeProtestSummarySave({
+        protestId,
+        input: {
           situation_summary: summaryText,
-          actual_crowd_size: actualCrowd ? parseInt(actualCrowd, 10) : null,
-          validated_lat: latInput ? parseFloat(latInput) : null,
-          validated_lng: lngInput ? parseFloat(lngInput) : null
-        })
+          actual_crowd_size: actualCrowd,
+          validated_lat: latInput,
+          validated_lng: lngInput
+        },
+        onSuccess: (updated, outboundSync) => {
+          if (updated) {
+            setEventData(updated);
+          }
+          handleDurableSaveAccepted(updated, outboundSync);
+        },
+        onError: (errMsg) => {
+          // Keep modal open and preserve user input when validation or persistence fails
+          setSaveError(errMsg);
+          setSaveToast({
+            variant: "error",
+            title: "Gagal menyimpan perubahan",
+            syncStatusText: errMsg,
+            kodeUnras: eventData?.kode_unras || ""
+          });
+          setTimeout(() => setSaveToast(null), 5000);
+        }
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Gagal memperbarui ringkasan.");
-      }
-
-      handleDurableSaveAccepted(json.data, json.outbound_sync);
-    } catch (err: any) {
-      // Keep modal open and preserve user input when SCC persistence fails
-      setSaveError(err.message || "Gagal memperbarui ringkasan.");
     } finally {
       setSavingSummary(false);
     }
@@ -1169,9 +1179,11 @@ export function ProtestDetailModal({
 
                     <div className="flex justify-end pt-1">
                       <button
+                        type="button"
+                        data-testid="save-summary-button"
                         onClick={handleSaveSummary}
                         disabled={savingSummary}
-                        className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors flex items-center gap-1.5"
+                        className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors flex items-center gap-1.5 disabled:opacity-50"
                       >
                         {savingSummary ? "Menyimpan..." : "Simpan Pembaruan Situasi"}
                       </button>
