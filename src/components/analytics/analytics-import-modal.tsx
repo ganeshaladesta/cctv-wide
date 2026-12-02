@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Upload,
   FileSpreadsheet,
@@ -24,6 +24,17 @@ interface AnalyticsImportModalProps {
   onPublished: () => Promise<void> | void;
 }
 
+interface StagingListItem {
+  id: string;
+  dataset_type: "alliance" | "issue";
+  file_name: string;
+  file_size_bytes: number;
+  row_count: number;
+  unique_id_unras_count: number;
+  status: string;
+  created_at: string;
+}
+
 export function AnalyticsImportModal({
   isOpen,
   onClose,
@@ -35,15 +46,46 @@ export function AnalyticsImportModal({
   const [publishing, setPublishing] = useState(false);
   const [deletingStaging, setDeletingStaging] = useState(false);
   const [confirmDeleteStaging, setConfirmDeleteStaging] = useState(false);
+  const [stagingItems, setStagingItems] = useState<StagingListItem[]>([]);
+  const [loadingStagingList, setLoadingStagingList] = useState(false);
+  const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
   const [validation, setValidation] = useState<AnalyticsValidateResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const allianceInputRef = useRef<HTMLInputElement | null>(null);
+  const issueInputRef = useRef<HTMLInputElement | null>(null);
+
+  const fetchStagingList = useCallback(async () => {
+    setLoadingStagingList(true);
+    try {
+      const res = await fetch("/api/analytics/import/staging", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      if (!res.ok) return;
+      const json = await res.json().catch(() => ({}));
+      setStagingItems(json.data?.staging ?? []);
+    } catch {
+      // ignore non-critical staging list refresh error
+    } finally {
+      setLoadingStagingList(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchStagingList();
+    }
+  }, [isOpen, fetchStagingList]);
 
   if (!isOpen) return null;
 
   function resetModalState() {
     setAllianceFile(null);
     setIssueFile(null);
+    if (allianceInputRef.current) allianceInputRef.current.value = "";
+    if (issueInputRef.current) issueInputRef.current.value = "";
     setValidation(null);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -51,12 +93,58 @@ export function AnalyticsImportModal({
     setPublishing(false);
     setDeletingStaging(false);
     setConfirmDeleteStaging(false);
+    setDeletingItemId(null);
+  }
+
+  function handleRemoveSelectedFile(target: "alliance" | "issue") {
+    if (validating || publishing || deletingStaging) return;
+    if (target === "alliance") {
+      setAllianceFile(null);
+      if (allianceInputRef.current) allianceInputRef.current.value = "";
+    } else {
+      setIssueFile(null);
+      if (issueInputRef.current) issueInputRef.current.value = "";
+    }
+    setValidation(null);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setConfirmDeleteStaging(false);
   }
 
   function handleClose() {
-    if (validating || publishing || deletingStaging) return;
+    if (validating || publishing || deletingStaging || deletingItemId) return;
     resetModalState();
     onClose();
+  }
+
+  async function handleDeleteStagingItem(id: string) {
+    if (deletingItemId || publishing || validating) return;
+    setDeletingItemId(id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/analytics/import/staging/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(mapAnalyticsApiError(res.status, json.error));
+        return;
+      }
+      if (
+        validation?.alliance_import_id === id ||
+        validation?.issue_import_id === id
+      ) {
+        setValidation(null);
+        setConfirmDeleteStaging(false);
+      }
+      setSuccessMsg("Data staging berhasil dihapus.");
+      await fetchStagingList();
+    } catch {
+      setErrorMsg("Gagal menghapus data staging.");
+    } finally {
+      setDeletingItemId(null);
+    }
   }
 
   async function handleDeleteStaging() {
@@ -92,6 +180,7 @@ export function AnalyticsImportModal({
       setValidation(null);
       setConfirmDeleteStaging(false);
       setSuccessMsg("Dataset staging berhasil dihapus.");
+      await fetchStagingList();
     } catch {
       setErrorMsg("Gagal menghapus dataset staging.");
     } finally {
@@ -131,6 +220,7 @@ export function AnalyticsImportModal({
       }
 
       setValidation(json);
+      await fetchStagingList();
     } catch {
       setErrorMsg("Gagal menghubungi server saat memvalidasi file CSV.");
     } finally {
@@ -244,49 +334,81 @@ export function AnalyticsImportModal({
 
           <form onSubmit={handleValidate} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block rounded-xl border border-slate-700/80 bg-slate-950/70 p-4 cursor-pointer hover:border-sky-500/50 transition-colors">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
-                  <FileSpreadsheet className="w-4 h-4 text-sky-400" />
-                  <span>1. aliansi.csv</span>
-                </div>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  disabled={validating || publishing}
-                  onChange={(e) => {
-                    setAllianceFile(e.target.files?.[0] ?? null);
-                    setValidation(null);
-                  }}
-                  className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
-                />
+              <div className="rounded-xl border border-slate-700/80 bg-slate-950/70 p-4 hover:border-sky-500/50 transition-colors">
+                <label className="block cursor-pointer">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                    <FileSpreadsheet className="w-4 h-4 text-sky-400" />
+                    <span>1. Aliansi (06 (3).csv)</span>
+                  </div>
+                  <input
+                    ref={allianceInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    disabled={validating || publishing}
+                    onChange={(e) => {
+                      setAllianceFile(e.target.files?.[0] ?? null);
+                      setValidation(null);
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
+                  />
+                </label>
                 {allianceFile && (
-                  <p className="mt-2 text-[11px] font-mono text-sky-300 truncate">
-                    {allianceFile.name} ({Math.round(allianceFile.size / 1024)} KB)
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
+                    <p className="text-[11px] font-mono text-sky-300 truncate">
+                      {allianceFile.name} ({Math.round(allianceFile.size / 1024)} KB)
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="remove-alliance-file"
+                      onClick={() => handleRemoveSelectedFile("alliance")}
+                      disabled={validating || publishing || deletingStaging}
+                      className="shrink-0 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-300 disabled:opacity-40"
+                    >
+                      Hapus
+                    </button>
+                  </div>
                 )}
-              </label>
+              </div>
 
-              <label className="block rounded-xl border border-slate-700/80 bg-slate-950/70 p-4 cursor-pointer hover:border-sky-500/50 transition-colors">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
-                  <FileSpreadsheet className="w-4 h-4 text-sky-400" />
-                  <span>2. isu.csv</span>
-                </div>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  disabled={validating || publishing}
-                  onChange={(e) => {
-                    setIssueFile(e.target.files?.[0] ?? null);
-                    setValidation(null);
-                  }}
-                  className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
-                />
+              <div className="rounded-xl border border-slate-700/80 bg-slate-950/70 p-4 hover:border-sky-500/50 transition-colors">
+                <label className="block cursor-pointer">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+                    <FileSpreadsheet className="w-4 h-4 text-sky-400" />
+                    <span>2. Isu (06 (2).csv)</span>
+                  </div>
+                  <input
+                    ref={issueInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    disabled={validating || publishing}
+                    onChange={(e) => {
+                      setIssueFile(e.target.files?.[0] ?? null);
+                      setValidation(null);
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
+                  />
+                </label>
                 {issueFile && (
-                  <p className="mt-2 text-[11px] font-mono text-sky-300 truncate">
-                    {issueFile.name} ({Math.round(issueFile.size / 1024)} KB)
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
+                    <p className="text-[11px] font-mono text-sky-300 truncate">
+                      {issueFile.name} ({Math.round(issueFile.size / 1024)} KB)
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="remove-issue-file"
+                      onClick={() => handleRemoveSelectedFile("issue")}
+                      disabled={validating || publishing || deletingStaging}
+                      className="shrink-0 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-300 disabled:opacity-40"
+                    >
+                      Hapus
+                    </button>
+                  </div>
                 )}
-              </label>
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2">
@@ -327,21 +449,81 @@ export function AnalyticsImportModal({
               {validation.alliance_summary && validation.issue_summary && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 space-y-1">
-                    <p className="font-semibold text-sky-300">aliansi.csv</p>
+                    <p className="font-semibold text-sky-300 truncate">
+                      Aliansi: {validation.alliance_summary.file_name}
+                    </p>
                     <p className="text-slate-300">
                       Baris: <strong className="font-mono">{validation.alliance_summary.row_count}</strong> | ID Unras Unik:{" "}
                       <strong className="font-mono">{validation.alliance_summary.unique_id_unras_count}</strong>
                     </p>
+                    <p className="text-slate-300">
+                      ISO Valid:{" "}
+                      <strong className="font-mono text-emerald-300">
+                        {validation.alliance_summary.row_count -
+                          (validation.alliance_summary.invalid_dates?.length ?? 0)}
+                      </strong>
+                      {typeof validation.alliance_summary.category_populated_count === "number" && (
+                        <>
+                          {" "}| Kategori Terisi:{" "}
+                          <strong className="font-mono">
+                            {validation.alliance_summary.category_populated_count}
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                    {typeof validation.alliance_summary.eligible_status_count === "number" && (
+                      <p className="text-slate-300">
+                        Status Memenuhi Syarat:{" "}
+                        <strong className="font-mono text-emerald-300">
+                          {validation.alliance_summary.eligible_status_count}
+                        </strong>{" "}
+                        | Dikecualikan:{" "}
+                        <strong className="font-mono text-amber-300">
+                          {validation.alliance_summary.row_count -
+                            validation.alliance_summary.eligible_status_count}
+                        </strong>
+                      </p>
+                    )}
                     <p className="text-slate-400 font-mono text-[11px]">
                       {validation.alliance_summary.encoding_detected} ({validation.alliance_summary.delimiter_detected}) · SHA-256: {formatShortHash(validation.alliance_summary.file_sha256)}
                     </p>
                   </div>
                   <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 space-y-1">
-                    <p className="font-semibold text-sky-300">isu.csv</p>
+                    <p className="font-semibold text-sky-300 truncate">
+                      Isu: {validation.issue_summary.file_name}
+                    </p>
                     <p className="text-slate-300">
                       Baris: <strong className="font-mono">{validation.issue_summary.row_count}</strong> | ID Unras Unik:{" "}
                       <strong className="font-mono">{validation.issue_summary.unique_id_unras_count}</strong>
                     </p>
+                    <p className="text-slate-300">
+                      ISO Valid:{" "}
+                      <strong className="font-mono text-emerald-300">
+                        {validation.issue_summary.row_count -
+                          (validation.issue_summary.invalid_dates?.length ?? 0)}
+                      </strong>
+                      {typeof validation.issue_summary.category_populated_count === "number" && (
+                        <>
+                          {" "}| Kategori Terisi:{" "}
+                          <strong className="font-mono">
+                            {validation.issue_summary.category_populated_count}
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                    {typeof validation.issue_summary.eligible_status_count === "number" && (
+                      <p className="text-slate-300">
+                        Status Memenuhi Syarat:{" "}
+                        <strong className="font-mono text-emerald-300">
+                          {validation.issue_summary.eligible_status_count}
+                        </strong>{" "}
+                        | Dikecualikan:{" "}
+                        <strong className="font-mono text-amber-300">
+                          {validation.issue_summary.row_count -
+                            validation.issue_summary.eligible_status_count}
+                        </strong>
+                      </p>
+                    )}
                     <p className="text-slate-400 font-mono text-[11px]">
                       {validation.issue_summary.encoding_detected} ({validation.issue_summary.delimiter_detected}) · SHA-256: {formatShortHash(validation.issue_summary.file_sha256)}
                     </p>
@@ -386,6 +568,57 @@ export function AnalyticsImportModal({
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {(loadingStagingList || stagingItems.length > 0) && (
+            <div
+              data-testid="analytics-staging-list"
+              className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Staging Belum Dipublikasikan ({stagingItems.length})
+                </span>
+                {loadingStagingList && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                )}
+              </div>
+              {stagingItems.length > 0 && (
+                <div className="max-h-40 overflow-y-auto space-y-1.5">
+                  {stagingItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-slate-200 truncate">
+                          [{item.dataset_type === "alliance" ? "Aliansi" : "Isu"}] {item.file_name}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {new Date(item.created_at).toLocaleString("id-ID")} · Status:{" "}
+                          <span className="font-mono text-amber-300">{item.status}</span> ·{" "}
+                          {item.row_count} baris
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`delete-staging-item-${item.id}`}
+                        onClick={() => handleDeleteStagingItem(item.id)}
+                        disabled={deletingItemId === item.id || publishing || validating}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-300 disabled:opacity-50"
+                      >
+                        {deletingItemId === item.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3 h-3" />
+                        )}
+                        Hapus
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

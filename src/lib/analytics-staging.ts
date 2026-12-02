@@ -635,3 +635,80 @@ export async function deleteStagedAnalyticsImport(params: {
   return { ok: true, deleted_ids: foundIds };
 }
 
+export interface StagedImportListItem {
+  id: string;
+  dataset_type: "alliance" | "issue";
+  file_name: string;
+  file_size_bytes: number;
+  row_count: number;
+  unique_id_unras_count: number;
+  status: string;
+  uploaded_by_id: string;
+  uploaded_by_name: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+/**
+ * Lists unpublished staging imports ('staged' | 'failed') visible to the actor.
+ * - Admin sees all unpublished staging records.
+ * - Operator sees only their own unpublished staging records.
+ */
+export async function listStagedAnalyticsImports(params: {
+  actor: { id: string; role: string };
+  sqliteDb?: DatabaseSync;
+  supabase?: SupabaseClient | null;
+}): Promise<StagedImportListItem[]> {
+  const { actor } = params;
+
+  if (params.sqliteDb) {
+    const db = params.sqliteDb;
+    if (actor.role === "admin") {
+      return db
+        .prepare(
+          `SELECT id, dataset_type, file_name, file_size_bytes, row_count, unique_id_unras_count,
+                  status, uploaded_by_id, uploaded_by_name, created_at, expires_at
+           FROM analytics_imports
+           WHERE status IN ('staged', 'failed')
+           ORDER BY created_at DESC
+           LIMIT 20`
+        )
+        .all() as unknown as StagedImportListItem[];
+    }
+    return db
+      .prepare(
+        `SELECT id, dataset_type, file_name, file_size_bytes, row_count, unique_id_unras_count,
+                status, uploaded_by_id, uploaded_by_name, created_at, expires_at
+         FROM analytics_imports
+         WHERE status IN ('staged', 'failed') AND uploaded_by_id = ?
+         ORDER BY created_at DESC
+         LIMIT 20`
+      )
+      .all(actor.id) as unknown as StagedImportListItem[];
+  }
+
+  const supabase = resolveSupabase(params.supabase);
+  if (!supabase) {
+    throw new Error("No database backend configured for listing analytics staging.");
+  }
+
+  let query = supabase
+    .from("analytics_imports")
+    .select(
+      "id, dataset_type, file_name, file_size_bytes, row_count, unique_id_unras_count, status, uploaded_by_id, uploaded_by_name, created_at, expires_at"
+    )
+    .in("status", ["staged", "failed"])
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (actor.role !== "admin") {
+    query = query.eq("uploaded_by_id", actor.id);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    throw new Error(`Gagal memuat daftar staging: ${error.message}`);
+  }
+  return (data ?? []) as StagedImportListItem[];
+}
+

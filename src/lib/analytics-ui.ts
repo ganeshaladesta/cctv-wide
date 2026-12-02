@@ -200,6 +200,10 @@ export interface AnalyticsValidateResponse {
     delimiter_detected: string;
     row_count: number;
     unique_id_unras_count: number;
+    invalid_dates?: Array<{ row_number: number; raw_value: string }>;
+    category_populated_count?: number;
+    eligible_status_count?: number;
+    excluded_by_status?: Record<string, number>;
   };
   issue_summary?: {
     file_name: string;
@@ -208,6 +212,10 @@ export interface AnalyticsValidateResponse {
     delimiter_detected: string;
     row_count: number;
     unique_id_unras_count: number;
+    invalid_dates?: Array<{ row_number: number; raw_value: string }>;
+    category_populated_count?: number;
+    eligible_status_count?: number;
+    excluded_by_status?: Record<string, number>;
   };
   relationship?: {
     distinct_alliance_ids: number;

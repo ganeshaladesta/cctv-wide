@@ -463,3 +463,47 @@ test("repairs semicolon-padded Excel exports, unwraps outer-quoted rows, strips 
   assert.deepEqual(res.relationship.unmatched_in_alliance, ["U0007"]);
 });
 
+test("reconstructs multiline semicolon-split records (U0116), tracks physical line & field count diagnostics, and prevents column shift", () => {
+  const allianceCsv = [
+    "ID UNRAS,KATEGORI ALIANSI,ISU YANG DIANGKAT,Tuntutan,Jumlah Massa,lokasi_unras_v2,Tahun,Urutan Bulan,Bulan,Kategori Kejadian,KP/KPw,Regional,Provinsi,Lokasi,ISO,Tanggal Kejadian,Realisasi,Tujuan;;;;;;;;;;;;;;;",
+    "U0115,Lainnya,-,-,100,Monas,2023,10,Oktober,Unjuk Rasa,KPBI,Kantor Pusat,DKI Jakarta,LUAR KOPERBI,2023-10-17T09:00:00,17-Oct-2023,Terealisasi,Indirect BI;;;;;;;;;;;;;;;",
+    '"U0116,Buruh/Serikat Pekerja,""Politik, pemilu & demokrasi""; Ketenagakerjaan, upah & perlindungan pekerja;" Hukum, korupsi & penegakan keadilan"",""a. MK jilid II Harus Netral.";;;;;;;;;;;;;',
+    "b. Berantas Mafia Pengadilan.;;;;;;;;;;;;;;;",
+    '"d. Usut tuntas."",465,Monas,2023,10,Oktober,Unjuk Rasa,KPBI,Kantor Pusat,DKI Jakarta,LUAR KOPERBI,2023-10-18T11:15:00,18-Oct-2023,Terealisasi,Indirect BI";;;;;;;;;;;;;;;',
+    // Malformed row with extra unquoted commas (missing quotes) + missing ISO
+    "U0118,Mahasiswa,A,B,C,100,Monas,2023,10,Oktober,Unjuk Rasa,KPBI,Kantor Pusat,DKI Jakarta,LUAR KOPERBI,bad-iso,18-Oct-2023,Terealisasi,Indirect BI;;;;;;;;;;;;;;;",
+    // Subsequent row must NOT shift
+    "U0119,Pemuda,-,-,200,Monas,2023,10,Oktober,Unjuk Rasa,KPBI,Kantor Pusat,DKI Jakarta,LUAR KOPERBI,2023-10-27T11:00:00,27-Oct-2023,Terealisasi,Indirect BI;;;;;;;;;;;;;;;"
+  ].join("\n");
+
+  const issueCsv = buildCsv(EXPECTED_ISSUE_HEADERS, [
+    makeIssueRow({ "ID DETAIL ISU": "U0116-I01", "ID UNRAS": "U0116", "ISO": "2023-10-18T11:15:00", "Realisasi": "Terealisasi" }),
+    makeIssueRow({ "ID DETAIL ISU": "U0119-I01", "ID UNRAS": "U0119", "ISO": "2023-10-27T11:00:00", "Realisasi": "Terealisasi" })
+  ]);
+
+  const parsedA = parseRfc4180Csv(allianceCsv);
+  assert.equal(parsedA.rows.length, 4);
+  assert.equal(parsedA.rows[1].rowNumber, 2);
+  assert.equal(parsedA.rows[1].physicalLineNumber, 3);
+  assert.equal(parsedA.rows[1].parsedFieldCount, 18);
+  assert.equal(parsedA.rows[1].expectedFieldCount, 18);
+  assert.equal(parsedA.rows[1].rawRow["ID UNRAS"], "U0116");
+  assert.equal(parsedA.rows[1].rawRow["ISO"], "2023-10-18T11:15:00");
+  assert.equal(parsedA.rows[3].rawRow["ID UNRAS"], "U0119");
+  assert.equal(parsedA.rows[3].rawRow["ISO"], "2023-10-27T11:00:00");
+
+  const res = validateAnalyticsCsvPair({
+    allianceFileName: "aliansi.csv",
+    allianceBuffer: Buffer.from(allianceCsv, "utf8"),
+    issueFileName: "isu.csv",
+    issueBuffer: Buffer.from(issueCsv, "utf8")
+  });
+  const dateWarn = res.warnings.find((w) => w.code === "INVALID_DATE" && w.row_number === 3);
+  assert.ok(dateWarn);
+  assert.equal(dateWarn.physical_line_number, 6);
+  assert.equal(dateWarn.parsed_fields_count, 19);
+  assert.equal(dateWarn.expected_fields_count, 18);
+  assert.equal(dateWarn.raw_id_unras, "U0118");
+});
+
+

@@ -64,6 +64,9 @@ export interface ParsedCsvTable {
   delimiter: CsvDelimiter;
   rows: Array<{
     rowNumber: number;
+    physicalLineNumber: number;
+    parsedFieldCount: number;
+    expectedFieldCount: number;
     rawRow: Record<string, string>;
   }>;
 }
@@ -119,6 +122,11 @@ export interface ValidationIssueItem {
   code: string;
   message: string;
   row_number?: number;
+  physical_line_number?: number;
+  parsed_fields_count?: number;
+  expected_fields_count?: number;
+  raw_id_unras?: string;
+  raw_iso?: string;
   value?: string;
 }
 
@@ -139,6 +147,7 @@ export interface DatasetValidationSummary {
   invalid_categories: Array<{ row_number: number; field: string; raw_value: string }>;
   invalid_numbers: Array<{ row_number: number; field: string; raw_value: string }>;
   malformed_ids_count?: number;
+  category_populated_count?: number;
   eligible_status_count?: number;
   excluded_by_status?: Record<string, number>;
 }
@@ -276,17 +285,121 @@ function parseRfc4180Matrix(cleanText: string, delimiter: CsvDelimiter): string[
  * re-saved with trailing semicolon padding (`;;;;;;;;;;;;;;;`) and outer-quoted rows.
  * Only activates when the header line is comma-delimited and ends with trailing semicolons.
  */
-function repairSemicolonPaddedCsv(cleanText: string): string {
-  const firstNewline = cleanText.search(/\r?\n/);
-  const headerLine = firstNewline === -1 ? cleanText : cleanText.slice(0, firstNewline);
-  if (!headerLine.includes(",") || !/^[^;]+(?:;\s*)+$/.test(headerLine)) {
-    return cleanText;
+function parseRfc4180MatrixWithLines(
+  cleanText: string,
+  delimiter: CsvDelimiter
+): Array<{ cells: string[]; physicalLine: number }> {
+  const rows: Array<{ cells: string[]; physicalLine: number }> = [];
+  let currentRow: string[] = [];
+  let currentField = "";
+  let inQuotes = false;
+  let lineNum = 1;
+  let rowStartLine = 1;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (cleanText[i + 1] === '"') {
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        if (ch === "\r") {
+          if (cleanText[i + 1] === "\n") i++;
+          lineNum++;
+          currentField += "\n";
+          continue;
+        }
+        if (ch === "\n") {
+          lineNum++;
+        }
+        currentField += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      currentRow.push(currentField);
+      currentField = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && cleanText[i + 1] === "\n") {
+        i++;
+      }
+      currentRow.push(currentField);
+      if (currentRow.some((cell) => cell.trim() !== "")) {
+        rows.push({ cells: currentRow, physicalLine: rowStartLine });
+      }
+      lineNum++;
+      rowStartLine = lineNum;
+      currentRow = [];
+      currentField = "";
+    } else {
+      currentField += ch;
+    }
   }
 
-  return cleanText
-    .split(/\r?\n/)
-    .map((rawLine) => rawLine.replace(/(?:;\s*)+$/, ""))
-    .join("\n");
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField);
+    if (currentRow.some((cell) => cell.trim() !== "")) {
+      rows.push({ cells: currentRow, physicalLine: rowStartLine });
+    }
+  }
+
+  return rows;
+}
+
+/**
+ * Reassembles and parses semicolon-padded Excel exports (e.g. `"...";;;;;;;;;;;;;;;`)
+ * per logical record so multiline/quote anomalies in one row never shift subsequent rows.
+ */
+function parseSemicolonPaddedCsvRows(cleanText: string): {
+  headers: string[];
+  records: Array<{ cells: string[]; physicalLine: number }>;
+} {
+  const lines = cleanText.split(/\r?\n/);
+  const headerLine = lines[0].replace(/(?:;\s*)+$/, "");
+  const headerCells = parseRfc4180Matrix(headerLine, ",")[0] ?? [];
+  const headers = headerCells.map((h) => h.replace(/^\uFEFF/, "").trim());
+
+  const grouped: Array<{ text: string; physicalLine: number }> = [];
+  let current: { text: string; physicalLine: number } | null = null;
+  const recordStartRe = /^"?[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*,/;
+
+  for (let i = 1; i < lines.length; i++) {
+    const stripped = lines[i].replace(/(?:;\s*)+$/, "");
+    if (!stripped.trim()) continue;
+    if (recordStartRe.test(stripped)) {
+      if (current) grouped.push(current);
+      current = { text: stripped, physicalLine: i + 1 };
+    } else if (current) {
+      current.text += "\n" + stripped;
+    } else {
+      grouped.push({ text: stripped, physicalLine: i + 1 });
+    }
+  }
+  if (current) grouped.push(current);
+
+  const records = grouped.map(({ text, physicalLine }) => {
+    let r = text;
+    if (r.startsWith('"') && r.endsWith('"') && r.length >= 2) {
+      r = r.slice(1, -1).replace(/""/g, '"');
+    }
+    r = r.replace(/";\s*([^"\r\n]*?)\s*;"/g, "; $1; ");
+    const parsed = parseRfc4180Matrix(r, ",");
+    const cells =
+      parsed.length === 1
+        ? parsed[0]
+        : parseRfc4180Matrix(r.replace(/\r?\n/g, " "), ",")[0] ?? [r];
+    return { cells, physicalLine };
+  });
+
+  return { headers, records };
 }
 
 /**
@@ -297,48 +410,47 @@ function repairSemicolonPaddedCsv(cleanText: string): string {
 export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): ParsedCsvTable {
   const rawClean = text.startsWith("\uFEFF") ? text.slice(1) : text;
   const delimiter = forcedDelimiter || detectCsvDelimiter(rawClean);
-  const cleanText = delimiter === "," ? repairSemicolonPaddedCsv(rawClean) : rawClean;
-  const matrix = parseRfc4180Matrix(cleanText, delimiter);
 
-  if (matrix.length === 0) {
+  const firstNewline = rawClean.search(/\r?\n/);
+  const headerLine = firstNewline === -1 ? rawClean : rawClean.slice(0, firstNewline);
+  const isSemicolonPadded =
+    delimiter === "," &&
+    headerLine.includes(",") &&
+    /^[^;]+(?:;\s*)+$/.test(headerLine);
+
+  if (isSemicolonPadded) {
+    const { headers, records } = parseSemicolonPaddedCsvRows(rawClean);
+    const rows: ParsedCsvTable["rows"] = records.map((rec, idx) => {
+      const vals = rec.cells;
+      const rawRow: Record<string, string> = {};
+      for (let c = 0; c < headers.length; c++) {
+        const colName = headers[c] || `COL_${c + 1}`;
+        rawRow[colName] = vals[c] ?? "";
+      }
+      for (let c = headers.length; c < vals.length; c++) {
+        rawRow[`EXTRA_COL_${c + 1}`] = vals[c] ?? "";
+      }
+      return {
+        rowNumber: idx + 1,
+        physicalLineNumber: rec.physicalLine,
+        parsedFieldCount: vals.length,
+        expectedFieldCount: headers.length,
+        rawRow
+      };
+    });
+    return { headers, delimiter, rows };
+  }
+
+  const matrixWithLines = parseRfc4180MatrixWithLines(rawClean, delimiter);
+  if (matrixWithLines.length === 0) {
     return { headers: [], delimiter, rows: [] };
   }
 
-  const rawHeaderRow = [...matrix[0]];
-  const hasTrailingSemicolonPadding =
-    delimiter === "," &&
-    rawHeaderRow.length > 1 &&
-    /^[^;]+;+$/.test(rawHeaderRow[rawHeaderRow.length - 1].trim());
-
-  if (hasTrailingSemicolonPadding) {
-    rawHeaderRow[rawHeaderRow.length - 1] = rawHeaderRow[rawHeaderRow.length - 1].replace(/;+\s*$/, "");
-  }
-
-  const headers = rawHeaderRow.map((h) => h.replace(/^\uFEFF/, "").trim());
+  const headers = matrixWithLines[0].cells.map((h) => h.replace(/^\uFEFF/, "").trim());
   const rows: ParsedCsvTable["rows"] = [];
 
-  for (let r = 1; r < matrix.length; r++) {
-    let vals = matrix[r];
-
-    // Unwrap outer-quoted comma-delimited rows (e.g. `"U0006,Cat,""A, B"",..."` + optional `;+`)
-    if (
-      delimiter === "," &&
-      headers.length > 1 &&
-      vals.length >= 1 &&
-      vals[0].includes(",") &&
-      vals.slice(1).every((cell) => cell.replace(/;+/g, "").trim() === "")
-    ) {
-      const innerMatrix = parseRfc4180Matrix(vals[0], ",");
-      if (innerMatrix.length === 1 && innerMatrix[0].length >= 2) {
-        vals = innerMatrix[0];
-      }
-    }
-
-    if (hasTrailingSemicolonPadding && vals.length > 0) {
-      vals = [...vals];
-      vals[vals.length - 1] = vals[vals.length - 1].replace(/;+\s*$/, "");
-    }
-
+  for (let r = 1; r < matrixWithLines.length; r++) {
+    const vals = matrixWithLines[r].cells;
     const rawRow: Record<string, string> = {};
     for (let c = 0; c < headers.length; c++) {
       const colName = headers[c] || `COL_${c + 1}`;
@@ -348,7 +460,13 @@ export function parseRfc4180Csv(text: string, forcedDelimiter?: CsvDelimiter): P
     for (let c = headers.length; c < vals.length; c++) {
       rawRow[`EXTRA_COL_${c + 1}`] = vals[c] ?? "";
     }
-    rows.push({ rowNumber: r, rawRow });
+    rows.push({
+      rowNumber: r,
+      physicalLineNumber: matrixWithLines[r].physicalLine,
+      parsedFieldCount: vals.length,
+      expectedFieldCount: headers.length,
+      rawRow
+    });
   }
 
   return { headers, delimiter, rows };
@@ -736,7 +854,7 @@ export function validateAnalyticsCsvPair(params: {
       dataset: "alliance",
       code: "FILE_TYPE_MISMATCH",
       message:
-        "File pada kolom Aliansi tidak sesuai: terdeteksi struktur file Isu (kolom 'ID DETAIL ISU' / 'Kategori Isu'). Pastikan file Aliansi dan Isu tidak tertukar."
+        "File tertukar. Gunakan 06 (3).csv untuk Aliansi dan 06 (2).csv untuk Isu. (Terdeteksi kolom Isu pada field Aliansi)."
     });
   }
 
@@ -752,7 +870,7 @@ export function validateAnalyticsCsvPair(params: {
       dataset: "issue",
       code: "FILE_TYPE_MISMATCH",
       message:
-        "File pada kolom Isu tidak sesuai: terdeteksi struktur file Aliansi (kolom 'ISU YANG DIANGKAT' / 'Jumlah Massa'). Pastikan file Aliansi dan Isu tidak tertukar."
+        "File tertukar. Gunakan 06 (3).csv untuk Aliansi dan 06 (2).csv untuk Isu. (Terdeteksi kolom Aliansi pada field Isu)."
     });
   }
 
@@ -787,8 +905,9 @@ export function validateAnalyticsCsvPair(params: {
   let aEligibleStatusCount = 0;
   const aExcludedByStatus: Record<string, number> = {};
 
-  for (const { rowNumber, rawRow } of aParsed.rows) {
+  for (const { rowNumber, physicalLineNumber, parsedFieldCount, expectedFieldCount, rawRow } of aParsed.rows) {
     const rawIdUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    const rawIso = getColumnValue(rawRow, "ISO");
     let idUnras = rawIdUnras;
     if (!rawIdUnras) {
       aEmptyIdRows.push(rowNumber);
@@ -797,7 +916,12 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "alliance",
         code: "EMPTY_ID_UNRAS",
         row_number: rowNumber,
-        message: `Baris ${rowNumber} aliansi.csv memiliki ID UNRAS kosong.`
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: "",
+        raw_iso: rawIso.slice(0, 80),
+        message: `Baris ${rowNumber} (baris fisik ${physicalLineNumber}) aliansi.csv memiliki ID UNRAS kosong.`
       });
     } else if (!isValidIdUnrasValue(rawIdUnras)) {
       aMalformedIdsCount += 1;
@@ -807,8 +931,13 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "alliance",
         code: "MALFORMED_ID_UNRAS",
         row_number: rowNumber,
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: rawIdUnras.slice(0, 80),
+        raw_iso: rawIso.slice(0, 80),
         value: rawIdUnras.slice(0, 80),
-        message: `Baris ${rowNumber} aliansi.csv memiliki ID UNRAS tidak valid.`
+        message: `Baris ${rowNumber} (baris fisik ${physicalLineNumber}) aliansi.csv memiliki ID UNRAS tidak valid (${parsedFieldCount}/${expectedFieldCount} kolom).`
       });
     } else {
       aIdCounts.set(idUnras, (aIdCounts.get(idUnras) || 0) + 1);
@@ -822,7 +951,6 @@ export function validateAnalyticsCsvPair(params: {
       aExcludedByStatus[label] = (aExcludedByStatus[label] ?? 0) + 1;
     }
 
-    const rawIso = getColumnValue(rawRow, "ISO");
     const parsedIso = parseAnalyticsIsoTimestamp(rawIso);
     if (!parsedIso.valid) {
       aInvalidDates.push({ row_number: rowNumber, raw_value: rawIso });
@@ -831,10 +959,15 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "alliance",
         code: "INVALID_DATE",
         row_number: rowNumber,
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: rawIdUnras.slice(0, 80),
+        raw_iso: rawIso.slice(0, 80),
         value: rawIso,
         message: rawIso.trim()
-          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} aliansi.csv: '${rawIso}'`
-          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} aliansi.csv.`
+          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} (baris fisik ${physicalLineNumber}) aliansi.csv: '${rawIso}'`
+          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} (baris fisik ${physicalLineNumber}) aliansi.csv.`
       });
     }
 
@@ -917,8 +1050,9 @@ export function validateAnalyticsCsvPair(params: {
   let iEligibleStatusCount = 0;
   const iExcludedByStatus: Record<string, number> = {};
 
-  for (const { rowNumber, rawRow } of iParsed.rows) {
+  for (const { rowNumber, physicalLineNumber, parsedFieldCount, expectedFieldCount, rawRow } of iParsed.rows) {
     const rawIdUnras = getColumnValue(rawRow, "ID UNRAS").trim();
+    const rawIso = getColumnValue(rawRow, "ISO");
     let idUnras = rawIdUnras;
     if (!rawIdUnras) {
       iEmptyIdRows.push(rowNumber);
@@ -927,7 +1061,12 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "issue",
         code: "EMPTY_ID_UNRAS",
         row_number: rowNumber,
-        message: `Baris ${rowNumber} isu.csv memiliki ID UNRAS kosong.`
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: "",
+        raw_iso: rawIso.slice(0, 80),
+        message: `Baris ${rowNumber} (baris fisik ${physicalLineNumber}) isu.csv memiliki ID UNRAS kosong.`
       });
     } else if (!isValidIdUnrasValue(rawIdUnras)) {
       iMalformedIdsCount += 1;
@@ -937,8 +1076,13 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "issue",
         code: "MALFORMED_ID_UNRAS",
         row_number: rowNumber,
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: rawIdUnras.slice(0, 80),
+        raw_iso: rawIso.slice(0, 80),
         value: rawIdUnras.slice(0, 80),
-        message: `Baris ${rowNumber} isu.csv memiliki ID UNRAS tidak valid.`
+        message: `Baris ${rowNumber} (baris fisik ${physicalLineNumber}) isu.csv memiliki ID UNRAS tidak valid (${parsedFieldCount}/${expectedFieldCount} kolom).`
       });
     } else {
       iIdCounts.set(idUnras, (iIdCounts.get(idUnras) || 0) + 1);
@@ -957,7 +1101,6 @@ export function validateAnalyticsCsvPair(params: {
       iDetailIdCounts.set(idDetailIsu, (iDetailIdCounts.get(idDetailIsu) || 0) + 1);
     }
 
-    const rawIso = getColumnValue(rawRow, "ISO");
     const parsedIso = parseAnalyticsIsoTimestamp(rawIso);
     if (!parsedIso.valid) {
       iInvalidDates.push({ row_number: rowNumber, raw_value: rawIso });
@@ -966,10 +1109,15 @@ export function validateAnalyticsCsvPair(params: {
         dataset: "issue",
         code: "INVALID_DATE",
         row_number: rowNumber,
+        physical_line_number: physicalLineNumber,
+        parsed_fields_count: parsedFieldCount,
+        expected_fields_count: expectedFieldCount,
+        raw_id_unras: rawIdUnras.slice(0, 80),
+        raw_iso: rawIso.slice(0, 80),
         value: rawIso,
         message: rawIso.trim()
-          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} isu.csv: '${rawIso}'`
-          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} isu.csv.`
+          ? `Nilai kolom ISO tidak valid pada baris ${rowNumber} (baris fisik ${physicalLineNumber}) isu.csv: '${rawIso}'`
+          : `Kolom ISO kosong atau tidak ditemukan pada baris ${rowNumber} (baris fisik ${physicalLineNumber}) isu.csv.`
       });
     }
 
@@ -1107,6 +1255,7 @@ export function validateAnalyticsCsvPair(params: {
       invalid_categories: aInvalidCategories,
       invalid_numbers: aInvalidNumbers,
       malformed_ids_count: aMalformedIdsCount,
+      category_populated_count: allianceRecords.filter((r) => Boolean(r.kategori_aliansi)).length,
       eligible_status_count: aEligibleStatusCount,
       excluded_by_status: aExcludedByStatus
     },
@@ -1127,6 +1276,7 @@ export function validateAnalyticsCsvPair(params: {
       invalid_categories: iInvalidCategories,
       invalid_numbers: iInvalidNumbers,
       malformed_ids_count: iMalformedIdsCount,
+      category_populated_count: issueRecords.filter((r) => Boolean(r.kategori_isu)).length,
       eligible_status_count: iEligibleStatusCount,
       excluded_by_status: iExcludedByStatus
     },

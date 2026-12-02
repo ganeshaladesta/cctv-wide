@@ -15,6 +15,7 @@ import { computeAnalyticsAggregation } from "../src/lib/analytics-service.ts";
 import {
   handleAnalyticsPublishPost,
   handleAnalyticsStagingDelete,
+  handleAnalyticsStagingListGet,
   handleAnalyticsValidatePost
 } from "../src/lib/analytics-handlers.ts";
 
@@ -101,6 +102,8 @@ test("1. Actual source files 06 (3).csv (Aliansi) and 06 (2).csv (Isu) parse, ma
   const iCatPopulated = res.issue_records.filter((r) => Boolean(r.kategori_isu)).length;
   assert.equal(aCatPopulated, 1695);
   assert.equal(iCatPopulated, 1929);
+  assert.equal(res.alliance_summary.category_populated_count, 1695);
+  assert.equal(res.issue_summary.category_populated_count, 1929);
   assert.equal(res.alliance_summary.eligible_status_count, 678);
   assert.equal(res.issue_summary.eligible_status_count, 860);
 
@@ -131,6 +134,10 @@ test("2. Swapped files (06 (2).csv in Aliansi, 06 (3).csv in Isu) are rejected w
     assert.equal(res.status, 422);
     const json = await res.json();
     assert.equal(json.code, "FILE_TYPE_MISMATCH");
+    assert.equal(
+      json.error,
+      "File tertukar. Gunakan 06 (3).csv untuk Aliansi dan 06 (2).csv untuk Isu."
+    );
     assert.ok(json.blocking_errors.some((e) => e.code === "FILE_TYPE_MISMATCH"));
   } finally {
     cleanup();
@@ -177,9 +184,29 @@ test("3. DELETE /api/analytics/import/staging/[id] enforces RBAC, ownership, ato
       return r.json();
     };
 
-    // 1) Stage by Op1 -> Viewer denied (403), Op2 denied (403), Op1 deletes own staging (200)
+    // 1) Stage by Op1 -> list staging (Op1 sees 2, Op2 sees 0, Viewer denied 403), then delete
     const s1 = await stagePair(op1Deps);
     assert.equal(s1.staged, true);
+
+    const vList = await handleAnalyticsStagingListGet(
+      new NextRequest("http://localhost/api/analytics/import/staging"),
+      viewerDeps
+    );
+    assert.equal(vList.status, 403);
+
+    const op2List = await handleAnalyticsStagingListGet(
+      new NextRequest("http://localhost/api/analytics/import/staging"),
+      op2Deps
+    );
+    assert.equal(op2List.status, 200);
+    assert.equal((await op2List.json()).data.staging.length, 0);
+
+    const op1List = await handleAnalyticsStagingListGet(
+      new NextRequest("http://localhost/api/analytics/import/staging"),
+      op1Deps
+    );
+    assert.equal(op1List.status, 200);
+    assert.equal((await op1List.json()).data.staging.length, 2);
 
     const vDel = await handleAnalyticsStagingDelete(
       new NextRequest(`http://localhost/api/analytics/import/staging/${s1.alliance_import_id}`, { method: "DELETE" }),
@@ -243,11 +270,14 @@ test("3. DELETE /api/analytics/import/staging/[id] enforces RBAC, ownership, ato
     const pubCount = db.prepare(`SELECT COUNT(*) AS c FROM analytics_publications WHERE is_active = 1`).get().c;
     assert.equal(pubCount, 1);
 
-    // Verify modal exposes staging delete UI
+    // Verify modal exposes file remove buttons, staging list, and staging delete UI
     const modalSrc = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/analytics/analytics-import-modal.tsx"),
       "utf8"
     );
+    assert.match(modalSrc, /remove-alliance-file/);
+    assert.match(modalSrc, /remove-issue-file/);
+    assert.match(modalSrc, /analytics-staging-list/);
     assert.match(modalSrc, /analytics-delete-staging/);
     assert.match(modalSrc, /\/api\/analytics\/import\/staging\//);
   } finally {

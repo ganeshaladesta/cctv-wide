@@ -7,6 +7,7 @@ import {
 import { MAX_ANALYTICS_CSV_BYTES } from "@/lib/analytics-csv-parser";
 import {
   deleteStagedAnalyticsImport,
+  listStagedAnalyticsImports,
   stageAnalyticsCsvPair
 } from "@/lib/analytics-staging";
 import {
@@ -121,7 +122,7 @@ export async function handleAnalyticsValidatePost(
           success: false,
           staged: false,
           error: mismatchErr
-            ? mismatchErr.message
+            ? "File tertukar. Gunakan 06 (3).csv untuk Aliansi dan 06 (2).csv untuk Isu."
             : "Validasi CSV gagal. Perbaiki error sebelum staging.",
           code: mismatchErr ? "FILE_TYPE_MISMATCH" : "VALIDATION_FAILED",
           blocking_errors: result.validation.blocking_errors,
@@ -346,6 +347,32 @@ export async function handleAnalyticsPublicationActivatePost(
   }
 
   return NextResponse.json({ success: true, data: result.data });
+}
+
+export async function handleAnalyticsStagingListGet(
+  request: NextRequest,
+  deps?: AnalyticsHandlerDeps
+) {
+  const auth = await requireRole(["admin", "operator"], request, deps?.authDeps);
+  if (!auth.ok) return authErrorResponse(auth);
+
+  try {
+    const items = await listStagedAnalyticsImports({
+      actor: { id: auth.user.id, role: auth.user.role },
+      sqliteDb: deps?.serviceDeps?.sqliteDb,
+      supabase: deps?.serviceDeps?.supabase
+    });
+    return NextResponse.json({ success: true, data: { staging: items } });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : "Gagal memuat daftar staging.",
+        code: "STAGING_LIST_FAILED"
+      },
+      { status: 500 }
+    );
+  }
 }
 
 export async function handleAnalyticsStagingDelete(
