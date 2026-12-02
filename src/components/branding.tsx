@@ -81,12 +81,43 @@ interface MobileNavigationProps {
   loggingOut?: boolean;
 }
 
+export function resolveRouteBreadcrumbs(
+  pathname?: string | null,
+  explicitBreadcrumbs?: Array<{ label: string; href?: string }>
+): Array<{ label: string; href?: string }> {
+  if (explicitBreadcrumbs && explicitBreadcrumbs.length > 0) {
+    return explicitBreadcrumbs;
+  }
+  if (!pathname || pathname === "/") {
+    return [{ label: "Command Center" }];
+  }
+  if (pathname.startsWith("/unras")) {
+    return [{ label: "Command Center", href: "/" }, { label: "Unjuk Rasa" }];
+  }
+  if (pathname.startsWith("/favorites")) {
+    return [{ label: "Favorite CCTV" }];
+  }
+  if (pathname.startsWith("/kamera")) {
+    return [{ label: "38 Provinsi" }];
+  }
+  if (pathname.startsWith("/analytics/manage")) {
+    return [
+      { label: "Analisis & Infografis", href: "/analytics" },
+      { label: "Manajemen Dataset" }
+    ];
+  }
+  if (pathname.startsWith("/analytics")) {
+    return [{ label: "Analisis & Infografis" }];
+  }
+  if (pathname.startsWith("/about")) {
+    return [{ label: "Tentang Sistem" }];
+  }
+  return [{ label: "Command Center" }];
+}
+
 export function MobileNavigation({
   isOpen,
   onClose,
-  activeTab,
-  onSelectTab,
-  multiViewCount = 0,
   favoritesCount = 0,
   onLogout,
   loggingOut = false
@@ -98,11 +129,6 @@ export function MobileNavigation({
       window.dispatchEvent(new Event("resize"));
     }
   }, [isOpen]);
-
-  const handleTabClick = (tab: DashboardTab) => {
-    onSelectTab?.(tab);
-    onClose();
-  };
 
   return (
     <AnimatePresence>
@@ -116,173 +142,75 @@ export function MobileNavigation({
           transition={SPRINGS.drawer}
           className="xl:hidden border-t border-[var(--border-subtle)] bg-[#090C12]/95 px-3 sm:px-4 py-3 space-y-3 overflow-hidden"
         >
-          {onSelectTab ? (
-            <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleTabClick("map")}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "map"
-                    ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
+          <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
+            <Link
+              href="/"
+              onClick={onClose}
+              data-testid="mobile-nav-command-center"
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname === "/" || pathname?.startsWith("/unras")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+              <span>Command Center</span>
+            </Link>
+            <Link
+              href="/favorites"
+              onClick={onClose}
+              data-testid="mobile-nav-favorites"
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname?.startsWith("/favorites")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <Heart
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  favoritesCount > 0 ? "fill-[#60A5FA] text-[#60A5FA]" : "text-[#60A5FA]"
                 }`}
-              >
-                <MapIcon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Peta Interaktif</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTabClick("multiview")}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "multiview"
-                    ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
-                }`}
-              >
-                <Grid className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Multi-View ({multiViewCount})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTabClick("directory")}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "directory"
-                    ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
-                }`}
-              >
-                <FolderTree className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Direktori Kamera</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTabClick("provinces")}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "provinces"
-                    ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">38 Provinsi & Sumber</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleTabClick("protests")}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "protests"
-                    ? "bg-red-500/20 border border-red-500/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
-                }`}
-              >
-                <Radio className="w-3.5 h-3.5 shrink-0 text-red-400" />
-                <span className="truncate">Monitoring Unjuk Rasa</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="mobile-nav-favorites"
-                onClick={() => handleTabClick("favorites")}
-                className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                  activeTab === "favorites"
-                    ? "bg-[#3B82F6]/20 border border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border border-[var(--border-subtle)] text-[#98A4B8] hover:text-white hover:bg-[#161C2B]"
-                }`}
-              >
-                <Heart
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    favoritesCount > 0 ? "fill-[#60A5FA] text-[#60A5FA]" : ""
-                  }`}
-                />
-                <span className="truncate">
-                  Favorite CCTV ({favoritesCount})
-                </span>
-              </button>
-
-              <Link
-                href="/analytics"
-                onClick={onClose}
-                data-testid="mobile-nav-analytics"
-                className={`w-full xs:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname?.startsWith("/analytics")
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-sky-500/10 border-sky-500/30 text-sky-200 hover:text-white hover:bg-sky-500/20"
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="truncate">Analisis & Infografis</span>
-              </Link>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
-              <Link
-                href="/"
-                onClick={onClose}
-                data-testid="mobile-nav-command-center"
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname === "/"
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
-                }`}
-              >
-                <MapIcon className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                <span>Command Center</span>
-              </Link>
-              <Link
-                href="/favorites"
-                onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname?.startsWith("/favorites")
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
-                }`}
-              >
-                <Heart className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
-                <span>Favorite CCTV ({favoritesCount})</span>
-              </Link>
-              <Link
-                href="/kamera"
-                onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname?.startsWith("/kamera")
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5 text-[#E2E8F0] shrink-0" />
-                <span>Direktori 38 Provinsi</span>
-              </Link>
-              <Link
-                href="/analytics"
-                onClick={onClose}
-                data-testid="mobile-nav-analytics"
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname?.startsWith("/analytics")
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
-                }`}
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span>Analisis & Infografis</span>
-              </Link>
-              <Link
-                href="/about"
-                onClick={onClose}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  pathname?.startsWith("/about")
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                    : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
-                }`}
-              >
-                <Info className="w-3.5 h-3.5 text-[#98A4B8] shrink-0" />
-                <span>Tentang Sistem</span>
-              </Link>
-            </div>
-          )}
+              />
+              <span>Favorite CCTV ({favoritesCount})</span>
+            </Link>
+            <Link
+              href="/kamera"
+              onClick={onClose}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname?.startsWith("/kamera")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5 text-[#E2E8F0] shrink-0" />
+              <span>38 Provinsi</span>
+            </Link>
+            <Link
+              href="/analytics"
+              onClick={onClose}
+              data-testid="mobile-nav-analytics"
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname?.startsWith("/analytics")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>Analisis &amp; Infografis</span>
+            </Link>
+            <Link
+              href="/about"
+              onClick={onClose}
+              className={`xs:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname?.startsWith("/about")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <Info className="w-3.5 h-3.5 text-[#98A4B8] shrink-0" />
+              <span>Tentang Sistem</span>
+            </Link>
+          </div>
 
           {onLogout && (
             <button
@@ -298,20 +226,9 @@ export function MobileNavigation({
           )}
 
           <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98A4B8]">
-            {onSelectTab ? (
-              <Link
-                href="/about"
-                onClick={onClose}
-                className="inline-flex items-center gap-1.5 text-[#E2E8F0] hover:text-white font-medium"
-              >
-                <Info className="w-3.5 h-3.5 text-[#60A5FA]" />
-                <span>Tentang {APP_CONFIG.name}</span>
-              </Link>
-            ) : (
-              <span className="font-mono text-[10px] uppercase tracking-wider text-[#98A4B8]">
-                {APP_CONFIG.subtitle}
-              </span>
-            )}
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#98A4B8]">
+              {APP_CONFIG.subtitle}
+            </span>
             <span className="text-[#657287]">{APP_CONFIG.copyright}</span>
           </div>
         </motion.div>
@@ -413,7 +330,8 @@ export function ResponsiveHeader({
       href: "/",
       label: "Command Center",
       icon: <MapIcon className="w-3.5 h-3.5" />,
-      active: pathname === "/"
+      active: pathname === "/" || pathname?.startsWith("/unras"),
+      testId: "header-link-command-center"
     },
     {
       href: "/favorites",
@@ -432,7 +350,8 @@ export function ResponsiveHeader({
       href: "/kamera",
       label: "38 Provinsi",
       icon: <Building2 className="w-3.5 h-3.5" />,
-      active: pathname?.startsWith("/kamera")
+      active: pathname?.startsWith("/kamera"),
+      testId: "header-link-provinces"
     },
     {
       href: "/analytics",
@@ -445,9 +364,12 @@ export function ResponsiveHeader({
       href: "/about",
       label: "Tentang Sistem",
       icon: <Info className="w-3.5 h-3.5" />,
-      active: pathname?.startsWith("/about")
+      active: pathname?.startsWith("/about"),
+      testId: "header-link-about"
     }
   ];
+
+  const resolvedBreadcrumbs = resolveRouteBreadcrumbs(pathname, breadcrumbs);
 
   return (
     <header className="sticky top-0 z-[500] pointer-events-none px-2.5 sm:px-4 lg:px-6 pt-2 sm:pt-2.5">
@@ -478,95 +400,40 @@ export function ResponsiveHeader({
               <AppBranding />
             </div>
 
-            {/* Right Desktop NavLinkPill Strip (xl+) */}
-            {onSelectTab ? (
-              <div className="hidden xl:flex items-center gap-1 rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1 shrink-0">
-                {tabNavItems.map((item) => {
-                  const isActive = activeTab === item.tab;
-                  return (
-                    <motion.button
-                      key={item.tab}
-                      type="button"
-                      data-testid={item.testId}
-                      onClick={() => onSelectTab(item.tab)}
-                      whileHover={
-                        !prefersReducedMotion ? { y: -1 } : undefined
-                      }
-                      whileTap={{ scale: 0.97 }}
-                      transition={SPRINGS.snappy}
-                      className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
-                        isActive
-                          ? "text-white"
-                          : "text-[#98A4B8] hover:text-[#F3F6FB]"
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="header-nav-active-pill"
-                          transition={SPRINGS.pill}
-                          className="absolute inset-0 rounded-lg bg-[#3B82F6]/20 border border-[#3B82F6]/45"
-                        />
-                      )}
-                      <span className="relative z-10 inline-flex items-center gap-1.5">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </span>
-                    </motion.button>
-                  );
-                })}
-                <Link
-                  href="/analytics"
-                  title="Analisis & Infografis UNRAS"
-                  data-testid="header-link-analytics-tab"
-                  className="ml-0.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white hover:bg-sky-500/15 border border-sky-500/25 transition-colors inline-flex items-center gap-1.5"
-                >
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Analisis & Infografis</span>
-                </Link>
-                <Link
-                  href="/about"
-                  title="Tentang Sistem"
-                  className="ml-0.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#98A4B8] hover:text-white hover:bg-white/[0.06] transition-colors inline-flex items-center gap-1"
-                >
-                  <Info className="w-3.5 h-3.5" />
-                  <span>Tentang</span>
-                </Link>
-              </div>
-            ) : (
-              <div className="hidden xl:flex items-center gap-1.5 shrink-0">
-                <div className="flex items-center gap-1 rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1">
-                  {routeNavItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      data-testid={item.testId}
-                      className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                        item.active
-                          ? "text-white bg-[#3B82F6]/20 border border-[#3B82F6]/45"
-                          : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.05]"
-                      }`}
-                    >
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </Link>
-                  ))}
-                </div>
-                <div className="flex items-center gap-1.5 pl-1">
-                  {rightActions}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    title="Keluar dari Sesi"
-                    data-testid="header-logout-button"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
+            {/* Right Desktop Global Navigation (xl+) */}
+            <div className="hidden xl:flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1">
+                {routeNavItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    data-testid={item.testId}
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                      item.active
+                        ? "text-white bg-[#3B82F6]/20 border border-[#3B82F6]/45"
+                        : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.05]"
+                    }`}
                   >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
-                  </button>
-                </div>
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
               </div>
-            )}
+              <div className="flex items-center gap-1.5 pl-1">
+                {rightActions}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  title="Keluar dari Sesi"
+                  data-testid="header-logout-button"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+                </button>
+              </div>
+            </div>
 
             {/* Mobile/Tablet Hamburger Button (< xl) */}
             <motion.button
@@ -586,9 +453,12 @@ export function ResponsiveHeader({
             </motion.button>
           </div>
 
-          {/* Optional Breadcrumb & Context Action Row */}
-          {breadcrumbs && breadcrumbs.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A4B8]">
+          {/* Consistent Breadcrumb & Context Action Row */}
+          {resolvedBreadcrumbs.length > 0 && (
+            <div
+              data-testid="header-breadcrumbs"
+              className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A4B8]"
+            >
               <div className="flex flex-wrap items-center gap-1 min-w-0">
                 <Link
                   href="/"
@@ -596,7 +466,7 @@ export function ResponsiveHeader({
                 >
                   {APP_CONFIG.name}
                 </Link>
-                {breadcrumbs.map((bc, idx) => (
+                {resolvedBreadcrumbs.map((bc, idx) => (
                   <React.Fragment key={idx}>
                     <ChevronRight className="w-3.5 h-3.5 text-[#657287] shrink-0" />
                     {bc.href ? (

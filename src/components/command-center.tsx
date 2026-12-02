@@ -969,6 +969,37 @@ export default function CommandCenter({
         multiViewCount={multiViewCameras.length}
       />
 
+      {/* Command Center Workspace Tab Switcher */}
+      <div className="px-2.5 sm:px-4 lg:px-6 pt-2">
+        <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1">
+          {[
+            { tab: "map" as const, label: "Peta Interaktif" },
+            { tab: "protests" as const, label: "Unjuk Rasa" },
+            { tab: "multiview" as const, label: `Multi-View (${multiViewCameras.length})` },
+            { tab: "directory" as const, label: "Direktori Kamera" },
+            { tab: "provinces" as const, label: "38 Provinsi" },
+            { tab: "favorites" as const, label: "Favorite", testId: "nav-tab-favorites" }
+          ].map((item) => {
+            const isActive = activeTab === item.tab;
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                data-testid={item.testId}
+                onClick={() => setActiveTab(item.tab)}
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  isActive
+                    ? "text-white bg-[#3B82F6]/20 border border-[#3B82F6]/45"
+                    : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.05]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Executive Security Situational Telemetry Strip (CCTV Readiness & National UNRAS Situation) */}
       <ExecutiveKpiStrip
         cctvStats={stats}

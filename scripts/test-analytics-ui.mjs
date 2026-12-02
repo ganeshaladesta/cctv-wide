@@ -92,6 +92,10 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
     path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
     "utf8"
   );
+  const manageSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-management.tsx"),
+    "utf8"
+  );
   const modalSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/analytics/analytics-import-modal.tsx"),
     "utf8"
@@ -102,9 +106,25 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
   );
 
   assert.match(dashboardSrc, /new AbortController\(\)/);
-  assert.match(dashboardSrc, /\/api\/analytics\/publications/);
-  assert.match(dashboardSrc, /Konfirmasi Rollback Publikasi/);
+  assert.match(dashboardSrc, /Analisis Dinamika Unjuk Rasa Tahun 2026/);
+  assert.match(dashboardSrc, /canImportAnalytics\(userRole\)/);
+  assert.match(dashboardSrc, /href="\/analytics\/manage"/);
+  assert.match(dashboardSrc, /Manajemen Dataset/);
   assert.doesNotMatch(dashboardSrc, /supabase\.from\(|createSupabaseBrowserClient/);
+  // Technical/administrative content must NOT exist on executive /analytics page
+  assert.doesNotMatch(
+    dashboardSrc,
+    /AnalyticsImportModal|Konfirmasi Rollback Publikasi|Record Sumber|excluded_by_status|unmatched_in_alliance|SHA-256/
+  );
+
+  assert.match(manageSrc, /new AbortController\(\)/);
+  assert.match(manageSrc, /\/api\/analytics\/publications/);
+  assert.match(manageSrc, /Konfirmasi Rollback Publikasi/);
+  assert.match(manageSrc, /AnalyticsImportModal/);
+  assert.match(manageSrc, /analytics-data-quality-panel/);
+  assert.match(manageSrc, /analytics-publication-history/);
+  assert.match(manageSrc, /router\.replace\("\/access-denied"\)/);
+  assert.doesNotMatch(manageSrc, /supabase\.from\(|createSupabaseBrowserClient/);
 
   assert.match(modalSrc, /formData\.append\("aliansi"/);
   assert.match(modalSrc, /formData\.append\("isu"/);
@@ -184,17 +204,20 @@ test("6. Dynamic wave peak calculation handles active CSV data, ties, missing pe
   assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.waves[1].period, "September–Oktober");
 });
 
-test("7. MobileNavigation exposes Analisis & Infografis and Keluar in both tab and route modes", () => {
+test("7. MobileNavigation exposes unified global navigation and Keluar", () => {
   const brandingSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/branding.tsx"),
     "utf8"
   );
-  // Both tab mode and route mode render mobile-nav-analytics
+  // Unified MobileNavigation renders mobile-nav-analytics once
   const analyticsMatches = brandingSrc.match(/data-testid="mobile-nav-analytics"/g) ?? [];
-  assert.equal(analyticsMatches.length, 2);
+  assert.equal(analyticsMatches.length, 1);
 
-  // Command Center link and active route highlight exist
+  // All 5 global routes exist in MobileNavigation
   assert.match(brandingSrc, /data-testid="mobile-nav-command-center"/);
+  assert.match(brandingSrc, /href="\/favorites"/);
+  assert.match(brandingSrc, /href="\/kamera"/);
+  assert.match(brandingSrc, /href="\/about"/);
   assert.match(brandingSrc, /pathname\?\.startsWith\("\/analytics"\)/);
 
   // Mobile logout reuses handleLogout (POST /api/auth/logout + clearAnalyticsCache)
@@ -204,27 +227,38 @@ test("7. MobileNavigation exposes Analisis & Infografis and Keluar in both tab a
   assert.match(brandingSrc, /fetch\("\/api\/auth\/logout"/);
 });
 
-test("8. Desktop tab navigation preserves exact 1-8 order", () => {
+test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Command Center workspace tabs", () => {
   const brandingSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/branding.tsx"),
     "utf8"
   );
-  const tabArrayMatch = brandingSrc.match(
-    /const tabNavItems[\s\S]*?=\s*\[([\s\S]*?)\n\s*\];/
+  const ccSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/command-center.tsx"),
+    "utf8"
   );
-  assert.ok(tabArrayMatch, "tabNavItems definition should exist");
-  const tabKeys = [...tabArrayMatch[1].matchAll(/tab:\s*"([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabKeys, [
-    "map",
-    "protests",
-    "multiview",
-    "directory",
-    "provinces",
-    "favorites"
+
+  // Unified routeNavItems in exact 1-5 order, followed by Keluar (6)
+  const routeArrayMatch = brandingSrc.match(
+    /const routeNavItems[\s\S]*?=\s*\[([\s\S]*?)\n\s*\];/
+  );
+  assert.ok(routeArrayMatch, "routeNavItems definition should exist");
+  const routeTestIds = [...routeArrayMatch[1].matchAll(/testId:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(routeTestIds, [
+    "header-link-command-center",
+    "header-link-favorites",
+    "header-link-provinces",
+    "header-link-analytics",
+    "header-link-about"
   ]);
-  const analyticsIdx = brandingSrc.indexOf('data-testid="header-link-analytics-tab"');
-  const aboutIdx = brandingSrc.indexOf('title="Tentang Sistem"');
-  assert.ok(analyticsIdx > 0 && aboutIdx > analyticsIdx);
+
+  assert.match(brandingSrc, /data-testid="header-logout-button"/);
+  assert.match(brandingSrc, /function resolveRouteBreadcrumbs/);
+  assert.match(brandingSrc, /data-testid="header-breadcrumbs"/);
+
+  // Command Center preserves its 6 internal workspace tabs below the global header
+  for (const tab of ["map", "protests", "multiview", "directory", "provinces", "favorites"]) {
+    assert.ok(ccSrc.includes(`tab: "${tab}"`), `Command Center workspace tab ${tab} should exist`);
+  }
 });
 
 
