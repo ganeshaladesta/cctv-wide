@@ -21,7 +21,7 @@ import {
   isTokenExchangeWrapperUrl,
   normalizeLegacyStreamUrl
 } from "@/lib/stream-url";
-import { CCTV_SNAPSHOT_POLL_INTERVAL_MS } from "@/lib/sync-status-poller";
+import { sharedCameraSnapshotPoller } from "@/lib/camera-snapshot-poller";
 import {
   CCTVStreamMonitor,
   StreamClassification
@@ -86,7 +86,7 @@ export function CCTVPlayer({
   const [isMuted, setIsMuted] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
   const [usingProxy, setUsingProxy] = useState(false);
-  const [snapshotTick, setSnapshotTick] = useState(0);
+  const [sharedSnapshotUrl, setSharedSnapshotUrl] = useState<string | null>(null);
   const [isHttpsPage, setIsHttpsPage] = useState(false);
 
   useEffect(() => {
@@ -178,38 +178,38 @@ export function CCTVPlayer({
       );
     }
   }, [isMixedContentBlocked]);
-  const snapshotInFlightRef = useRef(false);
-  const snapshotStartedAtRef = useRef(0);
-
-  // Snapshot polling timer (15s interval, paused when hidden/invisible, no overlapping frame loads)
+  // Shared per-camera snapshot polling (1 loop per camera.id, paused when hidden/offscreen/paused)
   useEffect(() => {
-    if (activeProtocol !== "SNAPSHOT" || !isVisible || isMixedContentBlocked) {
-      snapshotInFlightRef.current = false;
+    if (
+      activeProtocol !== "SNAPSHOT" ||
+      !isVisible ||
+      isMixedContentBlocked ||
+      !isPlaying
+    ) {
       return;
     }
 
-    const triggerSnapshotRefresh = () => {
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-      // Prevent overlapping snapshot requests unless previous load has stalled >20s
-      if (snapshotInFlightRef.current && Date.now() - snapshotStartedAtRef.current < 20000) {
-        return;
+    return sharedCameraSnapshotPoller.subscribe(
+      camera.id,
+      effectiveStreamUrl,
+      (state) => {
+        setSharedSnapshotUrl(state.snapshotUrl);
+        setLoading(state.loading);
+        setError(state.error);
+        if (state.snapshotUrl && !state.error) {
+          reportStatus("ONLINE");
+        }
       }
-      snapshotInFlightRef.current = true;
-      snapshotStartedAtRef.current = Date.now();
-      setSnapshotTick((t) => t + 1);
-    };
-
-    const interval = setInterval(triggerSnapshotRefresh, CCTV_SNAPSHOT_POLL_INTERVAL_MS);
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", triggerSnapshotRefresh);
-    }
-    return () => {
-      clearInterval(interval);
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", triggerSnapshotRefresh);
-      }
-    };
-  }, [activeProtocol, isVisible, isMixedContentBlocked]);
+    );
+  }, [
+    camera.id,
+    effectiveStreamUrl,
+    activeProtocol,
+    isVisible,
+    isMixedContentBlocked,
+    isPlaying,
+    reportStatus
+  ]);
 
   // HLS & MP4 Video lifecycle with continuous health monitoring & auto-recovery
   useEffect(() => {
@@ -422,6 +422,12 @@ export function CCTVPlayer({
   };
 
   const handleRefresh = () => {
+    if (activeProtocol === "SNAPSHOT") {
+      setError(null);
+      setLoading(true);
+      sharedCameraSnapshotPoller.refresh(camera.id);
+      return;
+    }
     setError(null);
     setLoading(true);
     setClassification("BUFFERING");
@@ -526,40 +532,28 @@ export function CCTVPlayer({
             }}
           />
         ) : activeProtocol === "MJPEG" || activeProtocol === "SNAPSHOT" ? (
-          isMixedContentBlocked ? null : (
+          isMixedContentBlocked ||
+          (activeProtocol === "SNAPSHOT" && !sharedSnapshotUrl) ? null : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={
                 activeProtocol === "SNAPSHOT"
-                  ? `${effectiveStreamUrl}${
-                      effectiveStreamUrl.includes("?") ? "&" : "?"
-                    }_t=${snapshotTick}`
+                  ? sharedSnapshotUrl!
                   : rawStreamUrl
               }
               alt={camera.name}
               className="w-full h-full object-contain"
               onLoad={() => {
-                snapshotInFlightRef.current = false;
                 setLoading(false);
                 setError(null);
               }}
               onError={() => {
-                snapshotInFlightRef.current = false;
-                // Only allow single snapshot proxy fallback; NEVER proxy continuous MJPEG streams
-                if (
-                  activeProtocol === "SNAPSHOT" &&
-                  !usingProxy &&
-                  rawStreamUrl.startsWith("https://")
-                ) {
-                  setUsingProxy(true);
-                } else {
-                  setLoading(false);
-                  setError(
-                    activeProtocol === "MJPEG"
-                      ? "Stream MJPEG tidak dapat dimuat langsung — silakan buka sumber atau portal resmi."
-                      : "Gagal memuat frame Snapshot"
-                  );
-                }
+                setLoading(false);
+                setError(
+                  activeProtocol === "MJPEG"
+                    ? "Stream MJPEG tidak dapat dimuat langsung — silakan buka sumber atau portal resmi."
+                    : "Gagal memuat frame Snapshot"
+                );
               }}
             />
           )
