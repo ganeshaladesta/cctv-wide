@@ -286,6 +286,101 @@ export function formatShortHash(hash?: string | null): string {
   return `${hash.slice(0, 8)}…${hash.slice(-8)}`;
 }
 
+export interface WavePeakResult {
+  available: boolean;
+  peakMonths: string[];
+  peakLabel: string;
+  eventCount: number | null;
+  isTie: boolean;
+}
+
+export const OFFICIAL_UNRAS_2026_NARRATIVE = {
+  mainTitle: "ANALISIS DINAMIKA UNJUK RASA TAHUN 2026",
+  mainTheme: "DUA GELOMBANG UTAMA MOBILISASI TAHUN 2026",
+  subtitle: "Tren kejadian terealisasi dan pergeseran karakteristik isu.",
+  referencePeriodLabel: "Referensi Narasi Resmi: Januari–November 2026",
+  waves: [
+    {
+      id: "wave-1",
+      title: "Gelombang I",
+      period: "Mei–Juni",
+      months: [5, 6],
+      narrative:
+        "Didominasi isu ekonomi, ketenagakerjaan, kesejahteraan, dan kebijakan pemerintah."
+    },
+    {
+      id: "wave-2",
+      title: "Gelombang II",
+      period: "September–Oktober",
+      months: [9, 10],
+      narrative:
+        "Didominasi isu agraria, penegakan hukum, politik, dan demokrasi."
+    }
+  ],
+  issueCharacteristics: [
+    {
+      period: "AWAL–PERTENGAHAN TAHUN",
+      description: "Ekonomi, ketenagakerjaan, dan kesejahteraan."
+    },
+    {
+      period: "PERTENGAHAN TAHUN",
+      description: "Hukum, penegakan keadilan, dan konflik agraria."
+    },
+    {
+      period: "SEPTEMBER–OKTOBER",
+      description: "Agraria, politik, demokrasi, dan evaluasi kebijakan pemerintah."
+    },
+    {
+      period: "NOVEMBER",
+      description: "Politik, lingkungan hidup, hukum, dan ketenagakerjaan."
+    }
+  ],
+  conclusion:
+    "Tahun 2026 memperlihatkan dinamika unjuk rasa dalam dua gelombang peningkatan utama, yaitu Mei–Juni dan September–Oktober, dengan karakteristik isu yang berbeda. Gelombang pertama lebih banyak diwarnai tuntutan ekonomi, ketenagakerjaan, kesejahteraan, dan evaluasi kebijakan pemerintah, sedangkan gelombang kedua menunjukkan penguatan isu agraria, penegakan hukum, politik, dan demokrasi. Memasuki November, jumlah kejadian mulai menurun, tetapi isu politik, lingkungan hidup, dan hukum masih cukup menonjol. Secara keseluruhan, dinamika unjuk rasa sepanjang 2026 dipengaruhi akumulasi persoalan ekonomi, sosial, politik, dan lingkungan yang berkembang mengikuti momentum kebijakan serta permasalahan sektoral.",
+  monitoringDirections: [
+    "Momentum kebijakan strategis",
+    "Tuntutan ketenagakerjaan",
+    "Konflik agraria",
+    "Isu lingkungan",
+    "Konsolidasi mahasiswa dan masyarakat sipil"
+  ]
+} as const;
+
+/**
+ * Computes the dynamic peak month and distinct event count within a wave's month range.
+ * Never invents a peak or falls back to historical PDF numbers when period data is absent.
+ */
+export function computeWavePeak(
+  series: TwelveMonthPoint[],
+  targetMonths: readonly number[]
+): WavePeakResult {
+  const candidates = series.filter((p) => targetMonths.includes(p.monthNumber));
+  const maxEvents = Math.max(0, ...candidates.map((c) => c.distinctEvents));
+
+  if (maxEvents <= 0) {
+    return {
+      available: false,
+      peakMonths: [],
+      peakLabel: "Data periode belum tersedia",
+      eventCount: null,
+      isTie: false
+    };
+  }
+
+  const tied = candidates.filter((c) => c.distinctEvents === maxEvents);
+  const peakMonths = tied.map((t) => t.fullLabel);
+  const isTie = peakMonths.length > 1;
+  const peakLabel = isTie ? `${peakMonths.join(" & ")} (seri)` : peakMonths[0];
+
+  return {
+    available: true,
+    peakMonths,
+    peakLabel,
+    eventCount: maxEvents,
+    isTie
+  };
+}
+
 export function mapAnalyticsApiError(status: number, serverMessage?: string): string {
   if (status === 401) {
     return "Sesi otentikasi telah berakhir. Silakan login kembali.";

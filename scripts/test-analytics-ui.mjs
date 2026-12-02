@@ -5,10 +5,12 @@ import path from "node:path";
 import { enableSafeLocalTestMode } from "./safe-local-test-guard.mjs";
 import {
   EMPTY_ANALYTICS_FILTERS,
+  OFFICIAL_UNRAS_2026_NARRATIVE,
   buildAnalyticsInfographicsUrl,
   buildTwelveMonthSeries,
   canImportAnalytics,
   canRollbackAnalytics,
+  computeWavePeak,
   formatShortHash,
   mapAnalyticsApiError
 } from "../src/lib/analytics-ui.ts";
@@ -112,5 +114,73 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
 
   assert.match(brandingSrc, /href="\/analytics"|href:\s*"\/analytics"/);
   assert.match(brandingSrc, /Analisis & Infografis/);
+});
+
+test("5. Official 2026 PDF narrative is preserved and June 55 / October 51 are never hardcoded", () => {
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.mainTitle, "ANALISIS DINAMIKA UNJUK RASA TAHUN 2026");
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.mainTheme, "DUA GELOMBANG UTAMA MOBILISASI TAHUN 2026");
+  assert.equal(
+    OFFICIAL_UNRAS_2026_NARRATIVE.subtitle,
+    "Tren kejadian terealisasi dan pergeseran karakteristik isu."
+  );
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics.length, 4);
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.monitoringDirections.length, 5);
+  assert.match(
+    OFFICIAL_UNRAS_2026_NARRATIVE.conclusion,
+    /^Tahun 2026 memperlihatkan dinamika unjuk rasa dalam dua gelombang peningkatan utama/
+  );
+
+  const uiLibSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/lib/analytics-ui.ts"),
+    "utf8"
+  );
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
+    "utf8"
+  );
+  // Ensure historical PDF counts (55 / 51) are never hardcoded as fallback or static values
+  assert.doesNotMatch(uiLibSrc, /\b55\b|\b51\b/);
+  assert.doesNotMatch(dashboardSrc, /\b55\b|\b51\b/);
+});
+
+test("6. Dynamic wave peak calculation handles active CSV data, ties, missing periods, December, and publication switching", () => {
+  // Publication A: Mei=12, Jun=28, Sep=19, Okt=24, Des=7
+  const pubASeries = buildTwelveMonthSeries([
+    { tahun: 2026, urutan_bulan: 5, bulan: "Mei", distinct_events: 12, alliance_rows: 14, issue_details: 20 },
+    { tahun: 2026, urutan_bulan: 6, bulan: "Juni", distinct_events: 28, alliance_rows: 30, issue_details: 40 },
+    { tahun: 2026, urutan_bulan: 9, bulan: "September", distinct_events: 19, alliance_rows: 22, issue_details: 25 },
+    { tahun: 2026, urutan_bulan: 10, bulan: "Oktober", distinct_events: 24, alliance_rows: 26, issue_details: 33 },
+    { tahun: 2026, urutan_bulan: 12, bulan: "Desember", distinct_events: 7, alliance_rows: 9, issue_details: 12 }
+  ]);
+  const w1A = computeWavePeak(pubASeries, [5, 6]);
+  const w2A = computeWavePeak(pubASeries, [9, 10]);
+  assert.equal(w1A.available, true);
+  assert.equal(w1A.peakLabel, "Juni");
+  assert.equal(w1A.eventCount, 28);
+  assert.equal(w1A.isTie, false);
+  assert.equal(w2A.available, true);
+  assert.equal(w2A.peakLabel, "Oktober");
+  assert.equal(w2A.eventCount, 24);
+  assert.equal(pubASeries[11].distinctEvents, 7);
+
+  // Publication B: tie in Mei-Jun (10 == 10), missing Sep-Okt -> unavailable (never invented)
+  const pubBSeries = buildTwelveMonthSeries([
+    { tahun: 2026, urutan_bulan: 5, bulan: "Mei", distinct_events: 10, alliance_rows: 10, issue_details: 10 },
+    { tahun: 2026, urutan_bulan: 6, bulan: "Juni", distinct_events: 10, alliance_rows: 10, issue_details: 10 }
+  ]);
+  const w1B = computeWavePeak(pubBSeries, [5, 6]);
+  const w2B = computeWavePeak(pubBSeries, [9, 10]);
+  assert.equal(w1B.available, true);
+  assert.equal(w1B.isTie, true);
+  assert.equal(w1B.peakLabel, "Mei & Juni (seri)");
+  assert.equal(w1B.eventCount, 10);
+
+  assert.equal(w2B.available, false);
+  assert.equal(w2B.eventCount, null);
+  assert.equal(w2B.peakLabel, "Data periode belum tersedia");
+
+  // Narrative stays constant across publications & rollback
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.waves[0].period, "Mei–Juni");
+  assert.equal(OFFICIAL_UNRAS_2026_NARRATIVE.waves[1].period, "September–Oktober");
 });
 

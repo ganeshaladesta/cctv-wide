@@ -14,15 +14,20 @@ import {
   Calendar,
   Layers,
   ShieldAlert,
-  Loader2
+  Loader2,
+  TrendingUp,
+  FileText,
+  Compass
 } from "lucide-react";
 import type { UserRole } from "@/lib/types/protests";
 import {
   EMPTY_ANALYTICS_FILTERS,
+  OFFICIAL_UNRAS_2026_NARRATIVE,
   buildAnalyticsInfographicsUrl,
   buildTwelveMonthSeries,
   canImportAnalytics,
   canRollbackAnalytics,
+  computeWavePeak,
   formatShortHash,
   mapAnalyticsApiError,
   type AnalyticsFilterState,
@@ -172,6 +177,14 @@ export function AnalyticsDashboard() {
     () => twelveMonthSeries.filter((m) => m.distinctEvents > 0).length,
     [twelveMonthSeries]
   );
+  const wave1Peak = useMemo(
+    () => computeWavePeak(twelveMonthSeries, OFFICIAL_UNRAS_2026_NARRATIVE.waves[0].months),
+    [twelveMonthSeries]
+  );
+  const wave2Peak = useMemo(
+    () => computeWavePeak(twelveMonthSeries, OFFICIAL_UNRAS_2026_NARRATIVE.waves[1].months),
+    [twelveMonthSeries]
+  );
 
   const maxAllianceEvents = Math.max(
     1,
@@ -191,9 +204,12 @@ export function AnalyticsDashboard() {
             <BarChart3 className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-sky-400">
+              {OFFICIAL_UNRAS_2026_NARRATIVE.mainTitle}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-0.5">
               <h1 className="text-lg font-bold text-white">
-                Analisis &amp; Infografis UNRAS
+                {OFFICIAL_UNRAS_2026_NARRATIVE.mainTheme}
               </h1>
               {pub && (
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-emerald-300">
@@ -201,11 +217,23 @@ export function AnalyticsDashboard() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Sumber otoritatif: aliansi.csv &amp; isu.csv terpublikasi.
+            <p className="text-xs text-slate-300 mt-0.5">
+              {OFFICIAL_UNRAS_2026_NARRATIVE.subtitle}
+            </p>
+            <p className="text-[11px] text-slate-400 mt-1">
+              {OFFICIAL_UNRAS_2026_NARRATIVE.referencePeriodLabel}
+              {g?.dataset_period?.start_date && g?.dataset_period?.end_date && (
+                <>
+                  {" · "}
+                  Cakupan Data Aktif:{" "}
+                  <span className="font-mono text-slate-200">
+                    {g.dataset_period.start_date} s/d {g.dataset_period.end_date}
+                  </span>
+                </>
+              )}
               {pub && (
                 <>
-                  {" "}
+                  {" · "}
                   Dipublikasikan {new Date(pub.published_at).toLocaleString("id-ID")} oleh{" "}
                   <span className="text-slate-200">{pub.published_by_name}</span>.
                 </>
@@ -450,6 +478,41 @@ export function AnalyticsDashboard() {
             </div>
           </div>
 
+          {/* Two Major Mobilization Waves (Dynamic Peaks + Official PDF Narrative) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {[
+              { meta: OFFICIAL_UNRAS_2026_NARRATIVE.waves[0], peak: wave1Peak },
+              { meta: OFFICIAL_UNRAS_2026_NARRATIVE.waves[1], peak: wave2Peak }
+            ].map(({ meta, peak }) => (
+              <div
+                key={meta.id}
+                data-testid={`analytics-${meta.id}`}
+                className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-sky-400" />
+                    <h2 className="text-sm font-bold text-white">
+                      {meta.title} ({meta.period})
+                    </h2>
+                  </div>
+                  {peak.available ? (
+                    <span className="rounded-full bg-sky-500/15 border border-sky-500/35 px-2.5 py-0.5 text-xs font-mono font-semibold text-sky-300">
+                      Puncak: {peak.peakLabel} ({peak.eventCount} kejadian)
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-[11px] text-slate-400">
+                      {peak.peakLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {meta.narrative}
+                </p>
+              </div>
+            ))}
+          </div>
+
           {/* B. Monthly Event Trend + E. Event Timeline */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
@@ -657,6 +720,64 @@ export function AnalyticsDashboard() {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Issue Characteristics per Period (Official PDF Structure) */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4">
+            <div>
+              <h2 className="text-sm font-bold text-white">
+                Pergeseran Karakteristik Isu Sepanjang Tahun
+              </h2>
+              <p className="text-xs text-slate-400">
+                {OFFICIAL_UNRAS_2026_NARRATIVE.referencePeriodLabel}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {OFFICIAL_UNRAS_2026_NARRATIVE.issueCharacteristics.map((item) => (
+                <div
+                  key={item.period}
+                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-1.5"
+                >
+                  <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-sky-400">
+                    {item.period}
+                  </p>
+                  <p className="text-xs text-slate-200 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Analytical Conclusion & Monitoring Directions */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-sky-400" />
+                <h2 className="text-sm font-bold text-white">Kesimpulan Analitis</h2>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {OFFICIAL_UNRAS_2026_NARRATIVE.conclusion}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Compass className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-sm font-bold text-white">Arah Pemantauan</h2>
+              </div>
+              <ul className="space-y-2 text-xs text-slate-200">
+                {OFFICIAL_UNRAS_2026_NARRATIVE.monitoringDirections.map((dir) => (
+                  <li
+                    key={dir}
+                    className="flex items-center gap-2 rounded-lg border border-slate-800/80 bg-slate-950/60 px-3 py-2"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                    <span>{dir}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </>
