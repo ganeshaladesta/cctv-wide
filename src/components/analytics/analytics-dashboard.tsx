@@ -28,7 +28,10 @@ import {
   type AnalyticsFilterState,
   type AnalyticsInfographicsData
 } from "@/lib/analytics-ui";
-import { MonthlyTrendChart } from "@/components/analytics/analytics-charts";
+import {
+  HorizontalBarList,
+  MonthlyTrendChart
+} from "@/components/analytics/analytics-charts";
 import { IssueStepProgress } from "@/components/analytics/issue-step-progress";
 import {
   AnalyticsApiError,
@@ -523,35 +526,18 @@ export function AnalyticsDashboard() {
                 </div>
               </div>
 
-              <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                {g.alliance_distribution.map((item) => {
-                  const widthPct = Math.round(
-                    (item.row_count / maxAllianceCount) * 100
-                  );
-                  return (
-                    <div
-                      key={item.kategori_aliansi}
-                      title={`${item.kategori_aliansi}: ${item.row_count} keterlibatan (${item.distinct_events} kejadian unik)`}
-                      className="grid grid-cols-12 items-center gap-3 text-xs"
-                    >
-                      <span className="col-span-5 sm:col-span-5 text-slate-200 font-medium truncate text-right">
-                        {item.kategori_aliansi}
-                      </span>
-                      <div className="col-span-7 sm:col-span-7 flex items-center gap-2.5">
-                        <div className="flex-1 h-3.5 rounded bg-slate-800/80 overflow-hidden">
-                          <div
-                            className="h-full rounded bg-gradient-to-r from-sky-600 to-cyan-400"
-                            style={{ width: `${Math.max(4, widthPct)}%` }}
-                          />
-                        </div>
-                        <span className="font-mono font-bold text-white w-9 text-right shrink-0">
-                          {item.row_count}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <HorizontalBarList
+                testId="alliance-distribution-chart"
+                maxValue={maxAllianceCount}
+                labelColClass="col-span-5"
+                barColClass="col-span-7"
+                items={g.alliance_distribution.map((item) => ({
+                  key: item.kategori_aliansi,
+                  label: item.kategori_aliansi,
+                  value: item.row_count,
+                  title: `${item.kategori_aliansi}: ${item.row_count} keterlibatan (${item.distinct_events} kejadian unik)`
+                }))}
+              />
             </div>
 
             {/* E. Distribusi Isu */}
@@ -569,35 +555,18 @@ export function AnalyticsDashboard() {
                   </div>
                 </div>
 
-                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {g.issue_distribution.map((item) => {
-                    const widthPct = Math.round(
-                      (item.detail_count / maxIssueDetails) * 100
-                    );
-                    return (
-                      <div
-                        key={item.kategori_isu}
-                        title={`${item.kategori_isu}: ${item.detail_count} detail isu (${item.unique_event_count} kejadian unik)`}
-                        className="grid grid-cols-12 items-center gap-3 text-xs"
-                      >
-                        <span className="col-span-6 text-slate-200 font-medium truncate text-right">
-                          {item.kategori_isu}
-                        </span>
-                        <div className="col-span-6 flex items-center gap-2.5">
-                          <div className="flex-1 h-3.5 rounded bg-slate-800/80 overflow-hidden">
-                            <div
-                              className="h-full rounded bg-gradient-to-r from-sky-600 to-cyan-400"
-                              style={{ width: `${Math.max(4, widthPct)}%` }}
-                            />
-                          </div>
-                          <span className="font-mono font-bold text-white w-9 text-right shrink-0">
-                            {item.detail_count}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <HorizontalBarList
+                  testId="issue-distribution-chart"
+                  maxValue={maxIssueDetails}
+                  labelColClass="col-span-6"
+                  barColClass="col-span-6"
+                  items={g.issue_distribution.map((item) => ({
+                    key: item.kategori_isu,
+                    label: item.kategori_isu,
+                    value: item.detail_count,
+                    title: `${item.kategori_isu}: ${item.detail_count} detail isu (${item.unique_event_count} kejadian unik)`
+                  }))}
+                />
               </div>
 
               <div className="flex items-center justify-center gap-1.5 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">

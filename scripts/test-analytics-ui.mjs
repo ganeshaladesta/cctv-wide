@@ -482,4 +482,33 @@ test("10. IssueStepProgress preserves 4 editorial periods, IntersectionObserver,
   assert.doesNotMatch(stepSrc, /onClick|onMouseEnter|tooltip/i);
 });
 
+test("11. MonthlyTrendChart and HorizontalBarList animate once via IntersectionObserver, respect reduced-motion, and handle zero-value categories", () => {
+  const chartsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
+    "utf8"
+  );
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
+    "utf8"
+  );
+
+  // One-time IntersectionObserver + reduced-motion + cleanup
+  assert.match(chartsSrc, /function useEnterViewportOnce/);
+  assert.match(chartsSrc, /IntersectionObserver/);
+  assert.match(chartsSrc, /observer\.disconnect\(\)/);
+  assert.match(chartsSrc, /usePrefersReducedMotion/);
+
+  // 800-1000ms CSS transitions, staggered delays, zero-value handling, no tooltip regression
+  assert.match(chartsSrc, /850ms cubic-bezier/);
+  assert.match(chartsSrc, /820ms cubic-bezier/);
+  assert.match(chartsSrc, /prefersReducedMotion[\s\S]*?"none"/);
+  assert.match(chartsSrc, /item\.value <= 0\s*\?\s*0/);
+  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/);
+
+  // Dashboard uses HorizontalBarList for both Alliance & Issue distributions
+  assert.match(dashboardSrc, /testId="alliance-distribution-chart"/);
+  assert.match(dashboardSrc, /testId="issue-distribution-chart"/);
+  assert.match(dashboardSrc, /Jumlah detail isu, bukan jumlah kejadian unik/);
+});
+
 
