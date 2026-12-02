@@ -204,4 +204,27 @@ test("7. MobileNavigation exposes Analisis & Infografis and Keluar in both tab a
   assert.match(brandingSrc, /fetch\("\/api\/auth\/logout"/);
 });
 
+test("8. Desktop tab navigation preserves exact 1-8 order", () => {
+  const brandingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/branding.tsx"),
+    "utf8"
+  );
+  const tabArrayMatch = brandingSrc.match(
+    /const tabNavItems[\s\S]*?=\s*\[([\s\S]*?)\n\s*\];/
+  );
+  assert.ok(tabArrayMatch, "tabNavItems definition should exist");
+  const tabKeys = [...tabArrayMatch[1].matchAll(/tab:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabKeys, [
+    "map",
+    "protests",
+    "multiview",
+    "directory",
+    "provinces",
+    "favorites"
+  ]);
+  const analyticsIdx = brandingSrc.indexOf('data-testid="header-link-analytics-tab"');
+  const aboutIdx = brandingSrc.indexOf('title="Tentang Sistem"');
+  assert.ok(analyticsIdx > 0 && aboutIdx > analyticsIdx);
+});
+
 

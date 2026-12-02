@@ -375,6 +375,11 @@ export function ResponsiveHeader({
       icon: <MapIcon className="w-3.5 h-3.5" />
     },
     {
+      tab: "protests",
+      label: "Unjuk Rasa",
+      icon: <Radio className="w-3.5 h-3.5 text-red-400" />
+    },
+    {
       tab: "multiview",
       label: `Multi-View (${multiViewCount})`,
       icon: <Grid className="w-3.5 h-3.5" />
@@ -388,11 +393,6 @@ export function ResponsiveHeader({
       tab: "provinces",
       label: "38 Provinsi",
       icon: <Building2 className="w-3.5 h-3.5" />
-    },
-    {
-      tab: "protests",
-      label: "Unjuk Rasa",
-      icon: <Radio className="w-3.5 h-3.5 text-red-400" />
     },
     {
       tab: "favorites",
