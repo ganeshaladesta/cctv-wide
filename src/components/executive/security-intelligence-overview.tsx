@@ -99,6 +99,26 @@ export function SecurityIntelligenceOverview({
   const [loadingFavorites, setLoadingFavorites] = useState(false);
   const [favoritesError, setFavoritesError] = useState<string | null>(null);
   const [favoritesRetryTick, setFavoritesRetryTick] = useState(0);
+  const [isCompactFullscreen, setIsCompactFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const evaluateViewport = () => {
+      const isDesktop = window.innerWidth >= 1280;
+      const isFullViewportHeight =
+        Boolean(document.fullscreenElement) ||
+        window.innerHeight >= window.screen.height - 6 ||
+        window.innerHeight >= 1000;
+      setIsCompactFullscreen(isDesktop && isFullViewportHeight);
+    };
+    evaluateViewport();
+    window.addEventListener("resize", evaluateViewport);
+    document.addEventListener("fullscreenchange", evaluateViewport);
+    return () => {
+      window.removeEventListener("resize", evaluateViewport);
+      document.removeEventListener("fullscreenchange", evaluateViewport);
+    };
+  }, []);
 
   const topFavoriteIds = useMemo(
     () => favorites.slice(0, 4).map((f) => f.cameraId),
@@ -239,9 +259,10 @@ export function SecurityIntelligenceOverview({
   return (
     <section
       data-testid="security-intelligence-overview"
-      className="w-full px-2.5 sm:px-4 lg:px-6 py-2"
+      data-compact-fullscreen={isCompactFullscreen ? "true" : "false"}
+      className={`w-full px-2.5 sm:px-4 lg:px-6 ${isCompactFullscreen ? "py-1.5" : "py-3"}`}
     >
-      <div className="max-w-[1600px] w-full mx-auto space-y-2.5">
+      <div className={`max-w-[1600px] w-full mx-auto ${isCompactFullscreen ? "space-y-2" : "space-y-3.5"}`}>
       {/* Top Overview Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-3">
@@ -269,19 +290,19 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 ${isCompactFullscreen ? "gap-2" : "gap-3"}`}>
         {/* KPI 1: TOTAL KEGIATAN UNRAS */}
         <ProgramsCard
           index={0}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-sky-400/35 p-3 cursor-pointer hover:border-sky-400/65 transition-all"
+          className={`rounded-2xl ee-tech-panel border-sky-400/35 ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer hover:border-sky-400/65 transition-all`}
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
             <span>TOTAL KEGIATAN UNRAS</span>
             <ShieldAlert className="w-4 h-4 text-sky-400 shrink-0" />
           </div>
-          <div className="mt-1.5 flex items-end justify-between gap-2">
+          <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
@@ -290,7 +311,7 @@ export function SecurityIntelligenceOverview({
                 </>
               ) : (
                 <>
-                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-white leading-none">
+                  <p className={`${isCompactFullscreen ? "text-2xl" : "text-3xl"} font-extrabold font-mono tabular-nums text-white leading-none`}>
                     {totalEventsCount}
                   </p>
                   <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
@@ -310,7 +331,7 @@ export function SecurityIntelligenceOverview({
           index={1}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className={`rounded-2xl ee-tech-panel p-3 cursor-pointer transition-all ${
+          className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer transition-all ${
             ongoingCount > 0
               ? "border-red-500/45 bg-red-950/20 hover:border-red-400/70"
               : "border-sky-500/25 hover:border-sky-400/50"
@@ -320,7 +341,7 @@ export function SecurityIntelligenceOverview({
             <span>UNRAS BERLANGSUNG</span>
             <Radio className={`w-4 h-4 shrink-0 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"}`} />
           </div>
-          <div className="mt-1.5 flex items-end justify-between gap-2">
+          <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
@@ -329,7 +350,7 @@ export function SecurityIntelligenceOverview({
                 </>
               ) : (
                 <>
-                  <p className={`text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
+                  <p className={`${isCompactFullscreen ? "text-2xl" : "text-3xl"} font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
                     {ongoingCount}
                   </p>
                   <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
@@ -353,13 +374,13 @@ export function SecurityIntelligenceOverview({
           index={2}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-amber-500/30 p-3 cursor-pointer hover:border-amber-400/60 transition-all"
+          className={`rounded-2xl ee-tech-panel border-amber-500/30 ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer hover:border-amber-400/60 transition-all`}
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
             <span>UNRAS TERJADWAL</span>
             <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
           </div>
-          <div className="mt-1.5 flex items-end justify-between gap-2">
+          <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
@@ -368,7 +389,7 @@ export function SecurityIntelligenceOverview({
                 </>
               ) : (
                 <>
-                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-amber-300 leading-none">
+                  <p className={`${isCompactFullscreen ? "text-2xl" : "text-3xl"} font-extrabold font-mono tabular-nums text-amber-300 leading-none`}>
                     {scheduledCount}
                   </p>
                   <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
@@ -388,13 +409,13 @@ export function SecurityIntelligenceOverview({
           index={3}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-cyan-500/30 p-3 cursor-pointer hover:border-cyan-400/60 transition-all"
+          className={`rounded-2xl ee-tech-panel border-cyan-500/30 ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer hover:border-cyan-400/60 transition-all`}
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
             <span>ESTIMASI MASSA</span>
             <Users className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
-          <div className="mt-1.5 flex items-end justify-between gap-2">
+          <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
@@ -403,7 +424,7 @@ export function SecurityIntelligenceOverview({
                 </>
               ) : (
                 <>
-                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-white leading-none truncate">
+                  <p className={`${isCompactFullscreen ? "text-2xl" : "text-3xl"} font-extrabold font-mono tabular-nums text-white leading-none truncate`}>
                     {estimatedCrowdDisplay}
                   </p>
                   <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
@@ -420,11 +441,11 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Secondary Infrastructure Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+      <div className={`grid grid-cols-1 md:grid-cols-3 ${isCompactFullscreen ? "gap-2" : "gap-2.5"}`}>
         <button
           type="button"
           onClick={() => onSelectTab("directory")}
-          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          className={`rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 ${isCompactFullscreen ? "py-1.5" : "py-2.5"} flex items-center justify-between gap-3 text-left transition-colors cursor-pointer`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Video className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -445,7 +466,7 @@ export function SecurityIntelligenceOverview({
         <button
           type="button"
           onClick={() => onSelectTab("provinces")}
-          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          className={`rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 ${isCompactFullscreen ? "py-1.5" : "py-2.5"} flex items-center justify-between gap-3 text-left transition-colors cursor-pointer`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Layers className="w-4 h-4 text-sky-400 shrink-0" />
@@ -463,7 +484,7 @@ export function SecurityIntelligenceOverview({
           </span>
         </button>
 
-        <div className="rounded-xl border border-sky-500/15 bg-[#071122]/80 px-3.5 py-2 flex items-center justify-between gap-3">
+        <div className={`rounded-xl border border-sky-500/15 bg-[#071122]/80 px-3.5 ${isCompactFullscreen ? "py-1.5" : "py-2.5"} flex items-center justify-between gap-3`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
@@ -487,11 +508,11 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-start">
+      <div className={`grid grid-cols-1 xl:grid-cols-12 ${isCompactFullscreen ? "gap-2" : "gap-3.5"} items-start`}>
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
-        <div className="xl:col-span-8 flex flex-col gap-2.5 min-w-0">
+        <div className={`xl:col-span-8 flex flex-col ${isCompactFullscreen ? "gap-2" : "gap-3.5"} min-w-0`}>
           {/* LIVE SITUATIONAL MAP */}
-          <div className="rounded-2xl ee-tech-panel p-3 flex flex-col gap-2">
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-3.5 gap-2.5"} flex flex-col`}>
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
@@ -521,7 +542,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* LIVE CCTV MONITORING */}
-          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Video className="w-4 h-4 text-sky-400 shrink-0" />
@@ -650,9 +671,9 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 flex flex-col gap-2.5 min-w-0">
+        <div className={`xl:col-span-4 flex flex-col ${isCompactFullscreen ? "gap-2" : "gap-3.5"} min-w-0`}>
           {/* INTELLIGENCE FEED */}
-          <div className="rounded-2xl ee-tech-panel p-3 flex flex-col gap-2">
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-4 gap-2.5"} flex flex-col`}>
             <div className="flex items-center gap-2.5 shrink-0">
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
@@ -764,7 +785,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* INCIDENT ACTIVITY */}
-          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
@@ -792,12 +813,12 @@ export function SecurityIntelligenceOverview({
             {isInitialUnrasLoading ? (
               <div
                 data-testid="overview-activity-chart-skeleton"
-                className="w-full h-16 rounded-xl bg-slate-900/70 animate-pulse"
+                className={`w-full ${isCompactFullscreen ? "h-14" : "h-20"} rounded-xl bg-slate-900/70 animate-pulse`}
               />
             ) : (
               <svg
               viewBox="0 0 280 80"
-              className="w-full h-16 select-none"
+              className={`w-full ${isCompactFullscreen ? "h-14" : "h-20"} select-none`}
               role="img"
               aria-label="Grafik aktivitas kejadian UNRAS berdasarkan jam WIB"
             >
@@ -844,7 +865,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* SYSTEM HEALTH */}
-          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-sky-400 shrink-0" />
               <div>

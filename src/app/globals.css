@@ -256,9 +256,14 @@
 
   @media (min-width: 1280px) {
     .ee-map-frame-overview {
-      height: clamp(220px, calc(100vh - 630px), 445px);
-      height: clamp(220px, calc(100dvh - 630px), 445px);
-      min-height: 220px;
+      height: 340px;
+      min-height: 300px;
+    }
+
+    [data-compact-fullscreen="true"] .ee-map-frame-overview {
+      height: clamp(215px, calc(100vh - 595px), 445px);
+      height: clamp(215px, calc(100dvh - 595px), 445px);
+      min-height: 215px;
       max-height: 445px;
     }
   }
@@ -269,8 +274,13 @@
 
   @media (min-width: 1280px) {
     .ee-unras-report-list {
-      height: clamp(165px, calc(100vh - 684px), 390px);
-      height: clamp(165px, calc(100dvh - 684px), 390px);
+      height: 290px;
+      max-height: none;
+    }
+
+    [data-compact-fullscreen="true"] .ee-unras-report-list {
+      height: clamp(145px, calc(100vh - 650px), 390px);
+      height: clamp(145px, calc(100dvh - 650px), 390px);
       max-height: none;
     }
   }
