@@ -141,15 +141,13 @@ export function SecurityIntelligenceOverview({
       : "0.0";
 
   const feedEvents = useMemo(() => {
-    return [...protestEvents]
-      .sort((a, b) => {
-        const pa = STATUS_PRIORITY[normalizeProtestStatus(a.status)] ?? 9;
-        const pb = STATUS_PRIORITY[normalizeProtestStatus(b.status)] ?? 9;
-        if (pa !== pb) return pa - pb;
-        return (b.tanggal || "").localeCompare(a.tanggal || "");
-      })
-      .slice(0, 3);
-  }, [protestEvents]);
+    return [...distinctEvents].sort((a, b) => {
+      const pa = STATUS_PRIORITY[normalizeProtestStatus(a.status)] ?? 9;
+      const pb = STATUS_PRIORITY[normalizeProtestStatus(b.status)] ?? 9;
+      if (pa !== pb) return pa - pb;
+      return (b.tanggal || "").localeCompare(a.tanggal || "");
+    });
+  }, [distinctEvents]);
 
   // Real time-of-day distribution of active protestEvents (06:00 - 21:00 WIB in 3h buckets)
   const activityBuckets = useMemo(() => {
@@ -557,7 +555,10 @@ export function SecurityIntelligenceOverview({
               </div>
             </div>
 
-            <div className="space-y-2 max-h-[218px] xl:max-h-none xl:flex-1 xl:min-h-0 overflow-y-auto pr-1">
+            <div
+              data-testid="overview-unras-report-list"
+              className="space-y-2 max-h-[260px] xl:max-h-none xl:h-0 xl:min-h-[190px] xl:flex-1 overflow-y-auto overscroll-contain pr-1"
+            >
               {isInitialUnrasLoading ? (
                 [0, 1, 2].map((idx) => (
                   <div
