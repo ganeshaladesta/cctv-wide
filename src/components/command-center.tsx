@@ -36,6 +36,7 @@ import {
 import { APP_CONFIG } from "@/lib/branding";
 import {
   ResponsiveHeader,
+  AppMain,
   DashboardTab
 } from "@/components/branding";
 import {
@@ -1253,8 +1254,7 @@ export default function CommandCenter({
       ) : null}
 
       {/* Main Workspace Area */}
-      <main className="relative z-[1] flex-1 w-full px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-3.5">
-        <div className="max-w-[1600px] w-full mx-auto">
+      <AppMain className="py-2.5 sm:py-3.5">
         {!isUnrasRoute && activeTab === "map" && (
           <div className="space-y-3.5 sm:space-y-4">
             {/* ROW 3: Main Operational Workspace */}
@@ -1544,8 +1544,7 @@ export default function CommandCenter({
             onProtestDataChange={fetchProtestEvents}
           />
         )}
-        </div>
-      </main>
+      </AppMain>
 
       {/* Portaled Full Camera Detail Modal — Rendered ONLY when interaction.type === "camera-detail" */}
       <CameraDetailModal

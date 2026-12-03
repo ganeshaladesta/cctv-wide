@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { APP_CONFIG } from "@/lib/branding";
-import { ResponsiveHeader } from "@/components/branding";
+import { ResponsiveHeader, AppMain } from "@/components/branding";
 import { AnalyticsManagement } from "@/components/analytics/analytics-management";
 
 export const metadata: Metadata = {
@@ -17,9 +17,9 @@ export default function AnalyticsManagePage() {
           { label: "Manajemen Dataset" }
         ]}
       />
-      <main className="relative z-[1] max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 flex-1">
+      <AppMain>
         <AnalyticsManagement />
-      </main>
+      </AppMain>
     </div>
   );
 }

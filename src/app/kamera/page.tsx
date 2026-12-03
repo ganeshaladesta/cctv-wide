@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ChevronRight, Globe2, Building2 } from "lucide-react";
 import { getDataStore } from "@/lib/data-store";
-import { ResponsiveHeader } from "@/components/branding";
+import { ResponsiveHeader, AppMain } from "@/components/branding";
 import { ProgramsCard } from "@/components/motion-ui";
 
 export default function DirectoryRootPage() {
@@ -16,7 +16,7 @@ export default function DirectoryRootPage() {
         breadcrumbs={[{ label: "Direktori 38 Provinsi" }]}
       />
 
-      <main className="relative z-[1] flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
+      <AppMain className="py-5 sm:py-6" contentClassName="space-y-5 sm:space-y-6">
         <div className="p-4 sm:p-5 rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] shadow-[0_8px_30px_rgba(2,12,27,0.5)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <Globe2 className="w-5 h-5 sm:w-6 sm:h-6 text-sky-400 shrink-0 mt-0.5 sm:mt-0" />
@@ -77,7 +77,7 @@ export default function DirectoryRootPage() {
             </ProgramsCard>
           ))}
         </div>
-      </main>
+      </AppMain>
     </div>
   );
 }

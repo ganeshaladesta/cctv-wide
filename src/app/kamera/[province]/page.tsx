@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Shield, ExternalLink } from "lucide-react";
 import { getDataStore } from "@/lib/data-store";
-import { ResponsiveHeader } from "@/components/branding";
+import { ResponsiveHeader, AppMain } from "@/components/branding";
 import { FavoritesButton, ProgramsCard } from "@/components/motion-ui";
 
 export default async function ProvinceDirectoryPage(props: {
@@ -36,7 +36,7 @@ export default async function ProvinceDirectoryPage(props: {
         ]}
       />
 
-      <main className="relative z-[1] flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
+      <AppMain className="py-5 sm:py-6" contentClassName="space-y-5 sm:space-y-6">
         <div className="p-4 sm:p-5 rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] shadow-[0_8px_30px_rgba(2,12,27,0.5)]">
           <h1 className="text-base sm:text-lg font-extrabold text-white">
             CCTV Publik Provinsi {prov.name} (
@@ -149,7 +149,7 @@ export default async function ProvinceDirectoryPage(props: {
             ))}
           </div>
         </div>
-      </main>
+      </AppMain>
     </div>
   );
 }

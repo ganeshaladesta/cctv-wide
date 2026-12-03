@@ -863,3 +863,28 @@ export function GlobalAppFooter() {
   }
   return <AppFooter />;
 }
+
+/**
+ * Standardized main content container shared by all authenticated pages so
+ * horizontal boundaries (px-2.5 sm:px-4 lg:px-6 + inner max-w-[1600px])
+ * match ResponsiveHeader and AppFooter identically.
+ */
+export function AppMain({
+  children,
+  className = "py-4 sm:py-6",
+  contentClassName = ""
+}: {
+  children: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
+}) {
+  return (
+    <main
+      className={`relative z-[1] flex-1 w-full min-w-0 box-border px-2.5 sm:px-4 lg:px-6 ${className}`}
+    >
+      <div className={`max-w-[1600px] w-full mx-auto min-w-0 ${contentClassName}`}>
+        {children}
+      </div>
+    </main>
+  );
+}
