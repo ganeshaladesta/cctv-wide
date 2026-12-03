@@ -144,7 +144,7 @@ export function MobileNavigation({
           transition={SPRINGS.drawer}
           className="xl:hidden border-t border-sky-500/20 bg-[#050c19]/95 px-3 sm:px-4 py-3 space-y-3 overflow-hidden"
         >
-          <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             <Link
               href="/"
               onClick={onClose}
@@ -216,7 +216,7 @@ export function MobileNavigation({
             <Link
               href="/about"
               onClick={onClose}
-              className={`xs:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border min-w-0 ${
                 pathname?.startsWith("/about")
                   ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
                   : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
