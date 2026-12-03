@@ -88,39 +88,61 @@ export function SecurityIntelligenceOverview({
   onSelectProtest,
   onRefresh
 }: SecurityIntelligenceOverviewProps) {
-  const totalPoints = dailyOverview ? dailyOverview.total_points : protestEvents.length;
-  const ongoingCount = dailyOverview
-    ? dailyOverview.ongoing_points_count
-    : protestEvents.filter((p) => normalizeProtestStatus(p.status) === "ongoing").length;
-  const monitoringCount = dailyOverview
-    ? dailyOverview.monitoring_points_count
-    : protestEvents.filter((p) => normalizeProtestStatus(p.status) === "monitoring").length;
-  const scheduledCount = dailyOverview
-    ? dailyOverview.scheduled_points_count
-    : protestEvents.filter((p) => normalizeProtestStatus(p.status) === "scheduled").length;
+  // Deduplicate authoritative UNRAS events by canonical event id
+  const distinctEvents = useMemo(() => {
+    const byId = new Map<string, ProtestEvent>();
+    for (const ev of protestEvents) {
+      if (ev.id && !byId.has(ev.id)) {
+        byId.set(ev.id, ev);
+      }
+    }
+    return Array.from(byId.values());
+  }, [protestEvents]);
 
-  const totalCrowd = dailyOverview
-    ? dailyOverview.total_estimated_crowd
-    : protestEvents.reduce(
-        (acc, p) => acc + (p.actual_crowd_size || p.estimasi_massa_source || 0),
-        0
-      );
+  const totalEventsCount = dailyOverview ? dailyOverview.total_events : distinctEvents.length;
+  const ongoingCount = distinctEvents.filter(
+    (p) => normalizeProtestStatus(p.status) === "ongoing"
+  ).length;
+  const monitoringCount = distinctEvents.filter(
+    (p) => normalizeProtestStatus(p.status) === "monitoring"
+  ).length;
+  const scheduledCount = distinctEvents.filter(
+    (p) => normalizeProtestStatus(p.status) === "scheduled"
+  ).length;
+  const completedCount = distinctEvents.filter(
+    (p) => normalizeProtestStatus(p.status) === "completed"
+  ).length;
+
+  // Distinct affected cities/regencies (null/unknown excluded from count)
+  const knownCityKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const ev of distinctEvents) {
+      const raw = (ev.kota_kabupaten || "").trim();
+      const norm = raw.toLowerCase();
+      if (norm && norm !== "unknown" && norm !== "-" && norm !== "n/a") {
+        set.add(norm);
+      }
+    }
+    return set;
+  }, [distinctEvents]);
 
   const affectedProvincesCount = dailyOverview
     ? dailyOverview.affected_provinces_count
-    : new Set(protestEvents.map((p) => p.provinsi).filter(Boolean)).size;
+    : new Set(
+        distinctEvents
+          .map((p) => (p.provinsi || "").trim())
+          .filter((v) => v && v.toLowerCase() !== "unknown")
+      ).size;
+
+  const affectedCitiesDisplay =
+    distinctEvents.length > 0 && knownCityKeys.size === 0
+      ? "—"
+      : knownCityKeys.size;
 
   const uptimePct =
     cctvStats.total_cameras > 0
       ? ((cctvStats.online_cameras / cctvStats.total_cameras) * 100).toFixed(1)
       : "0.0";
-
-  const alertLevel =
-    ongoingCount > 0
-      ? { label: "KRITIS", bars: 5, color: "text-red-400", barColor: "bg-red-400" }
-      : monitoringCount > 0 || scheduledCount > 0
-        ? { label: "ELEVATED", bars: 3, color: "text-amber-400", barColor: "bg-amber-400" }
-        : { label: "NORMAL", bars: 1, color: "text-emerald-400", barColor: "bg-emerald-400" };
 
   const feedEvents = useMemo(() => {
     return [...protestEvents]
@@ -203,143 +225,181 @@ export function SecurityIntelligenceOverview({
         </div>
       </div>
 
-      {/* Row 1: 4 Operational KPI Cards */}
+      {/* Row 1: Primary UNRAS Operational KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        {/* 1. PEMANTAUAN UNJUK RASA */}
+        {/* KPI 1: TOTAL KEGIATAN UNRAS */}
         <ProgramsCard
           index={0}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel p-4 cursor-pointer hover:border-sky-400/50 transition-all"
+          className="rounded-2xl ee-tech-panel border-sky-400/35 p-4 cursor-pointer hover:border-sky-400/65 transition-all"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sky-300">
-            <span>PEMANTAUAN UNJUK RASA</span>
-            <ShieldAlert className="w-4 h-4 text-sky-400" />
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+            <span>TOTAL KEGIATAN UNRAS</span>
+            <ShieldAlert className="w-4 h-4 text-sky-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
-            <div>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
-                {totalPoints}
+                {totalEventsCount}
               </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-400">
-                {ongoingCount} Berlangsung • {monitoringCount} Dalam Pemantauan • {scheduledCount} Terjadwal
+              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                {monitoringCount} Pemantauan • {completedCount} Selesai
               </p>
             </div>
-            <svg viewBox="0 0 64 24" className="w-16 h-6 shrink-0" aria-hidden="true">
-              <path
-                d="M2 20 L16 14 L28 16 L44 6 L62 12"
-                fill="none"
-                stroke="#38bdf8"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 shrink-0">
+              UNRAS
+            </span>
           </div>
         </ProgramsCard>
 
-        {/* 2. MONITORING CCTV */}
+        {/* KPI 2: UNRAS BERLANGSUNG */}
         <ProgramsCard
           index={1}
           enableShimmer
-          onClick={() => onSelectTab("directory")}
-          className="rounded-2xl ee-tech-panel p-4 cursor-pointer hover:border-emerald-400/50 transition-all"
+          onClick={() => onSelectTab("protests")}
+          className={`rounded-2xl ee-tech-panel p-4 cursor-pointer transition-all ${
+            ongoingCount > 0
+              ? "border-red-500/45 bg-red-950/20 hover:border-red-400/70"
+              : "border-sky-500/25 hover:border-sky-400/50"
+          }`}
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sky-300">
-            <span>MONITORING CCTV</span>
-            <Video className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-red-300">
+            <span>UNRAS BERLANGSUNG</span>
+            <Radio className={`w-4 h-4 shrink-0 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"}`} />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
-            <div>
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
-                {cctvStats.online_cameras.toLocaleString("id-ID")}
-                <span className="text-sm font-normal text-slate-400">
-                  {" "}
-                  / {cctvStats.total_cameras.toLocaleString("id-ID")}
-                </span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <p className={`text-3xl font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
+                {ongoingCount}
               </p>
-              <p className="mt-1.5 text-[11px] font-mono text-emerald-400">
-                Uptime {uptimePct}% • {cctvStats.offline_cameras.toLocaleString("id-ID")} Offline
+              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                Sedang berlangsung saat ini
               </p>
             </div>
-            <svg viewBox="0 0 64 24" className="w-16 h-6 shrink-0" aria-hidden="true">
-              <path
-                d="M2 18 L18 15 L34 11 L48 8 L62 5"
-                fill="none"
-                stroke="#34d399"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border shrink-0 ${
+              ongoingCount > 0
+                ? "bg-red-500/15 border-red-400/40 text-red-300"
+                : "bg-slate-800/70 border-slate-700 text-slate-400"
+            }`}>
+              AKTIF
+            </span>
           </div>
         </ProgramsCard>
 
-        {/* 3. REGIONS MONITORED */}
+        {/* KPI 3: UNRAS TERJADWAL */}
         <ProgramsCard
           index={2}
           enableShimmer
-          onClick={() => onSelectTab("provinces")}
-          className="rounded-2xl ee-tech-panel p-4 cursor-pointer hover:border-sky-400/50 transition-all"
+          onClick={() => onSelectTab("protests")}
+          className="rounded-2xl ee-tech-panel border-amber-500/30 p-4 cursor-pointer hover:border-amber-400/60 transition-all"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sky-300">
-            <span>REGIONS MONITORED</span>
-            <Layers className="w-4 h-4 text-cyan-400" />
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
+            <span>UNRAS TERJADWAL</span>
+            <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
-            <div>
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
-                {cctvStats.total_provinces}
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-3xl font-extrabold font-mono tabular-nums text-amber-300 leading-none">
+                {scheduledCount}
               </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-400">
-                {cctvStats.total_cities.toLocaleString("id-ID")} Kota/Kab • {affectedProvincesCount} Terdampak
+              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                Rencana aksi {operationalDate}
               </p>
             </div>
-            <svg viewBox="0 0 64 24" className="w-16 h-6 shrink-0" aria-hidden="true">
-              <path
-                d="M2 16 L20 14 L38 14 L52 9 L62 7"
-                fill="none"
-                stroke="#22d3ee"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 shrink-0">
+              JADWAL
+            </span>
           </div>
         </ProgramsCard>
 
-        {/* 4. ALERT LEVEL */}
+        {/* KPI 4: WILAYAH TERDAMPAK */}
         <ProgramsCard
           index={3}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel p-4 cursor-pointer border-amber-500/35 hover:border-amber-400/60 transition-all"
+          className="rounded-2xl ee-tech-panel border-cyan-500/30 p-4 cursor-pointer hover:border-cyan-400/60 transition-all"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-amber-300">
-            <span>ALERT LEVEL</span>
-            <Activity className={`w-4 h-4 ${alertLevel.color}`} />
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+            <span>WILAYAH TERDAMPAK</span>
+            <Compass className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className={`text-2xl font-extrabold font-mono tracking-wide leading-none ${alertLevel.color}`}>
-                {alertLevel.label}
+              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
+                {affectedCitiesDisplay}
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-300 truncate">
-                {totalCrowd > 0
-                  ? `±${totalCrowd.toLocaleString("id-ID")} estimasi massa`
-                  : "Situasi nasional terpantau kondusif"}
+              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                Kota/Kab • {affectedProvincesCount} Provinsi
               </p>
             </div>
-            <div className="flex items-end gap-1 shrink-0 pb-0.5" aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((lvl) => (
-                <span
-                  key={lvl}
-                  className={`w-1.5 rounded-sm ${
-                    lvl <= alertLevel.bars ? alertLevel.barColor : "bg-slate-700/80"
-                  }`}
-                  style={{ height: `${8 + lvl * 3}px` }}
-                />
-              ))}
-            </div>
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 shrink-0">
+              LOKASI
+            </span>
           </div>
         </ProgramsCard>
+      </div>
+
+      {/* Secondary Infrastructure Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <button
+          type="button"
+          onClick={() => onSelectTab("directory")}
+          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Video className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                MONITORING CCTV
+              </p>
+              <p className="text-xs font-mono font-semibold text-slate-200 truncate">
+                {cctvStats.online_cameras.toLocaleString("id-ID")} / {cctvStats.total_cameras.toLocaleString("id-ID")} Online
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-mono text-emerald-400 shrink-0">
+            {uptimePct}% • {cctvStats.offline_cameras.toLocaleString("id-ID")} Offline
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectTab("provinces")}
+          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Layers className="w-4 h-4 text-sky-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                WILAYAH TERPANTAU
+              </p>
+              <p className="text-xs font-mono font-semibold text-slate-200 truncate">
+                {cctvStats.total_provinces} Provinsi • {cctvStats.total_cities.toLocaleString("id-ID")} Kota/Kab
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-mono text-sky-300 shrink-0">
+            Cakupan
+          </span>
+        </button>
+
+        <div className="rounded-xl border border-sky-500/15 bg-[#071122]/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                SYSTEM HEALTH
+              </p>
+              <p className="text-xs font-mono font-semibold text-slate-200 truncate">
+                {totalSources} Sumber • {uptimePct}% Kesiapan
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-mono text-emerald-400 shrink-0">
+            {distinctEvents.length === 0 || syncedCount > 0 ? "Tersinkronisasi" : "Aktif"}
+          </span>
+        </div>
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
@@ -400,7 +460,7 @@ export function SecurityIntelligenceOverview({
             </div>
 
             {previewCameras.length === 0 ? (
-              <div className="rounded-xl border border-sky-500/15 bg-slate-950/60 p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-sky-500/15 bg-slate-950/60 p-6 min-h-[168px] flex items-center justify-center text-center text-xs text-slate-400">
                 Belum ada kamera pratinjau aktif. Buka Multi-View untuk memilih kamera.
               </div>
             ) : (
@@ -455,14 +515,30 @@ export function SecurityIntelligenceOverview({
               </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 xl:h-[296px] xl:overflow-y-auto xl:pr-1">
               {feedEvents.length === 0 ? (
-                <p className="text-xs text-slate-400 py-4 text-center">
-                  Tidak ada pembaruan UNRAS aktif pada hari operasional ini.
-                </p>
+                <div className="h-full flex items-center justify-center py-4 text-center">
+                  <p className="text-xs text-slate-400">
+                    Tidak ada pembaruan UNRAS aktif pada hari operasional ini.
+                  </p>
+                </div>
               ) : (
                 feedEvents.map((ev) => {
                   const badge = getStatusBadge(ev.status);
+                  const primaryVenue =
+                    (ev.lokasi || "").trim() ||
+                    (ev.titik_kumpul || "").trim() ||
+                    "Lokasi belum ditentukan";
+                  const adminParts = [ev.kota_kabupaten, ev.provinsi]
+                    .map((v) => (v || "").trim())
+                    .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
+                  const adminRegion = adminParts.join(" • ");
+                  const timeLabel = ev.waktu_mulai
+                    ? ev.waktu_mulai.toUpperCase().includes("WIB")
+                      ? ev.waktu_mulai
+                      : `${ev.waktu_mulai} WIB`
+                    : ev.tanggal;
+
                   return (
                     <button
                       key={ev.id}
@@ -471,24 +547,35 @@ export function SecurityIntelligenceOverview({
                       className="w-full text-left rounded-xl border border-sky-500/15 bg-slate-950/60 hover:bg-slate-900/80 hover:border-sky-400/40 p-3 transition-colors cursor-pointer space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <span className={`h-2 w-2 rounded-full ${badge.dotClass} shrink-0`} />
-                          <span className="text-[10px] font-mono text-slate-400">
-                            {ev.waktu_mulai || ev.tanggal}
+                          <span className="text-[10px] font-mono text-slate-400 truncate">
+                            {timeLabel}
                           </span>
                         </div>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase ${badge.badgeClass}`}
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase shrink-0 ${badge.badgeClass}`}
                         >
                           {badge.label}
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-white truncate">
-                        {ev.kota_kabupaten || ev.provinsi || ev.lokasi}
+                      <p
+                        title={primaryVenue}
+                        className="text-xs font-bold text-white truncate"
+                      >
+                        {primaryVenue}
                       </p>
                       <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
                         {ev.isu_tuntutan}
                       </p>
+                      {adminRegion && (
+                        <p
+                          title={adminRegion}
+                          className="text-[10px] font-mono text-slate-400 truncate"
+                        >
+                          {adminRegion}
+                        </p>
+                      )}
                     </button>
                   );
                 })

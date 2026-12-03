@@ -68,7 +68,7 @@ import {
 const InteractiveMap = dynamic(() => import("@/components/interactive-map"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[420px] sm:h-[560px] rounded-2xl bg-[#0D121B]/85 border border-[var(--border-default)] flex flex-col items-center justify-center gap-3 p-4">
+    <div className="w-full h-full min-h-[260px] rounded-2xl bg-[#0D121B]/85 border border-[var(--border-default)] flex flex-col items-center justify-center gap-3 p-4">
       <EagleEyesLogo size="lg" animateHover={false} />
       <div className="w-7 h-7 border-2 border-[#3B82F6] border-t-white rounded-full animate-spin" />
       <span className="text-xs text-[#98A4B8] font-mono text-center">

@@ -129,9 +129,9 @@ export function ExecutiveKpiStrip({
               {ongoingCount} <span className="text-xs font-normal text-[#98A4B8]">Titik</span>
             </p>
             <div className="flex items-center justify-between text-[10px] text-[#98A4B8] mt-1 pt-1 border-t border-white/[0.06] font-mono">
-              <span>Status Operasional:</span>
-              <span className={ongoingCount > 0 ? "text-red-400 font-bold uppercase" : "text-emerald-400"}>
-                {ongoingCount > 0 ? "KRITIS" : "KONDUSIF"}
+              <span>Status:</span>
+              <span className={ongoingCount > 0 ? "text-red-400 font-bold uppercase" : "text-slate-300"}>
+                {ongoingCount > 0 ? "BERLANGSUNG" : "TIDAK ADA"}
               </span>
             </div>
           </ProgramsCard>
