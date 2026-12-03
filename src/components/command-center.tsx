@@ -99,10 +99,16 @@ export default function CommandCenter({
   initialCameras,
   initialTab
 }: CommandCenterProps) {
-  const [stats] = useState<DashboardStats>(initialStats);
+  const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [provinces] = useState<Province[]>(initialProvinces);
   const [allCities, setAllCities] = useState<City[]>([]);
   const [allSources, setAllSources] = useState<CCTVSource[]>([]);
+  const [isRefreshingOverview, setIsRefreshingOverview] = useState(false);
+  const [overviewRefreshError, setOverviewRefreshError] = useState<string | null>(null);
+  const [lastOverviewRefreshedAt, setLastOverviewRefreshedAt] = useState<string | null>(null);
+  const [hasLoadedInitialProtests, setHasLoadedInitialProtests] = useState(false);
+  const [hasLoadedInitialSources, setHasLoadedInitialSources] = useState(false);
+  const overviewRefreshInFlightRef = useRef(false);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -329,9 +335,14 @@ export default function CommandCenter({
       .then((j) => {
         if (!controller.signal.aborted) {
           setAllSources(j.data || []);
+          setHasLoadedInitialSources(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setHasLoadedInitialSources(true);
+        }
+      });
 
     return () => controller.abort();
   }, []);
@@ -342,34 +353,44 @@ export default function CommandCenter({
   const dailyOverviewInFlightDateRef = useRef<string | null>(null);
 
   // Fetch overall UNRAS statistics (coalesced across CommandCenter + ProtestDashboard)
-  const fetchProtestStats = useCallback(async (force = false) => {
-    if (protestStatsInFlightRef.current) return;
+  const fetchProtestStats = useCallback(async (force = false): Promise<boolean> => {
+    if (protestStatsInFlightRef.current) return true;
     protestStatsInFlightRef.current = true;
     try {
       const { ok, json } = await fetchProtestStatsCoalesced(force);
       if (ok && json.success && json.data) {
         setProtestStats(json.data);
+        return true;
       }
+      return false;
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat statistik unras:", err);
+      return false;
     } finally {
       protestStatsInFlightRef.current = false;
     }
   }, []);
 
   // Fetch verified and active Unjuk Rasa events strictly for selected operational date (Asia/Jakarta)
-  const fetchProtestEvents = useCallback(async (targetDate?: string) => {
+  const fetchProtestEvents = useCallback(async (targetDate?: string, bypassCache = false): Promise<boolean> => {
     const activeDate = targetDate || selectedOperationalDateWib;
-    if (protestEventsInFlightDateRef.current === activeDate) return;
+    if (protestEventsInFlightDateRef.current === activeDate) return true;
     protestEventsInFlightDateRef.current = activeDate;
     try {
-      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(activeDate)}&is_archived=false&limit=500&sort_by=tanggal&sort_order=desc&view=summary&include_count=false`);
+      const res = await fetch(
+        `/api/protests?operational_date=${encodeURIComponent(activeDate)}&is_archived=false&limit=500&sort_by=tanggal&sort_order=desc&view=summary&include_count=false`,
+        bypassCache ? { cache: "no-store" } : undefined
+      );
+      if (!res.ok) return false;
       const j = await res.json();
       if (j.success && Array.isArray(j.data)) {
         setProtestEvents(j.data);
+        return true;
       }
+      return false;
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat event unjuk rasa harian:", err);
+      return false;
     } finally {
       if (protestEventsInFlightDateRef.current === activeDate) {
         protestEventsInFlightDateRef.current = null;
@@ -378,19 +399,26 @@ export default function CommandCenter({
   }, [selectedOperationalDateWib]);
 
   // Fetch daily situation overview for selected operational date
-  const fetchDailyOverview = useCallback(async (targetDate?: string) => {
+  const fetchDailyOverview = useCallback(async (targetDate?: string, bypassCache = false): Promise<boolean> => {
     const activeDate = targetDate || selectedOperationalDateWib;
-    if (dailyOverviewInFlightDateRef.current === activeDate) return;
+    if (dailyOverviewInFlightDateRef.current === activeDate) return true;
     dailyOverviewInFlightDateRef.current = activeDate;
     setLoadingDailyOverview(true);
     try {
-      const res = await fetch(`/api/protests/daily-situation?date=${encodeURIComponent(activeDate)}`);
+      const res = await fetch(
+        `/api/protests/daily-situation?date=${encodeURIComponent(activeDate)}`,
+        bypassCache ? { cache: "no-store" } : undefined
+      );
+      if (!res.ok) return false;
       const j = await res.json();
       if (j.success && j.data) {
         setDailyOverview(j.data);
+        return true;
       }
+      return false;
     } catch (err) {
       console.warn("[CommandCenter] Gagal memuat daily situation overview:", err);
+      return false;
     } finally {
       setLoadingDailyOverview(false);
       if (dailyOverviewInFlightDateRef.current === activeDate) {
@@ -414,9 +442,11 @@ export default function CommandCenter({
 
   // Listen to global unjuk rasa update events for immediate reactive map layer & KPI refresh
   useEffect(() => {
-    fetchProtestEvents();
-    fetchDailyOverview();
-    fetchProtestStats();
+    Promise.allSettled([fetchProtestEvents(), fetchDailyOverview(), fetchProtestStats()]).finally(
+      () => {
+        setHasLoadedInitialProtests(true);
+      }
+    );
 
     const handleProtestUpdated = () => {
       if (activeTab === "map" || activeTab === "protests") {
@@ -608,7 +638,7 @@ export default function CommandCenter({
 
   // Fetch compact map markers only when initial load or filters change
   const fetchMapMarkers = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, bypassCache = false): Promise<boolean> => {
       setLoadingMarkers(true);
       try {
         const markerParams = buildFilterParams();
@@ -616,19 +646,24 @@ export default function CommandCenter({
 
         const markerRes = await fetch(
           `/api/cameras?${markerParams.toString()}`,
-          { signal }
+          { signal, ...(bypassCache ? { cache: "no-store" as const } : {}) }
         );
+        if (!markerRes.ok) return false;
         const markerJson = await markerRes.json();
 
-        if (signal?.aborted) return;
+        if (signal?.aborted) return true;
 
         if (Array.isArray(markerJson.markers)) {
           setMarkers(markerJson.markers);
+          return true;
         }
+        return false;
       } catch (err) {
         if ((err as Error)?.name !== "AbortError") {
           console.error("Failed to fetch map markers:", err);
+          return false;
         }
+        return true;
       } finally {
         if (!signal?.aborted) {
           setLoadingMarkers(false);
@@ -637,6 +672,77 @@ export default function CommandCenter({
     },
     [buildFilterParams]
   );
+
+  // Manual Command Center refresh: re-fetches UNRAS, CCTV stats, markers, and sources without resetting UI/map state
+  const handleManualOverviewRefresh = useCallback(async () => {
+    if (overviewRefreshInFlightRef.current) return;
+    overviewRefreshInFlightRef.current = true;
+    setIsRefreshingOverview(true);
+    setOverviewRefreshError(null);
+
+    try {
+      const fetchCctvStats = async (): Promise<boolean> => {
+        const res = await fetch("/api/stats", { cache: "no-store" });
+        if (!res.ok) return false;
+        const json = (await res.json()) as DashboardStats;
+        if (typeof json.total_cameras === "number") {
+          setStats(json);
+          return true;
+        }
+        return false;
+      };
+
+      const fetchSourcesFresh = async (): Promise<boolean> => {
+        const res = await fetch("/api/sources", { cache: "no-store" });
+        if (!res.ok) return false;
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          setAllSources(json.data);
+          return true;
+        }
+        return false;
+      };
+
+      const results = await Promise.allSettled([
+        fetchProtestEvents(selectedOperationalDateWib, true),
+        fetchDailyOverview(selectedOperationalDateWib, true),
+        fetchProtestStats(true),
+        fetchCctvStats(),
+        fetchMapMarkers(undefined, true),
+        fetchSourcesFresh()
+      ]);
+
+      const anyFailed = results.some(
+        (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value)
+      );
+
+      if (anyFailed) {
+        setOverviewRefreshError("Gagal memperbarui sebagian data dasbor. Silakan coba lagi.");
+      } else {
+        const nowWib = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }).format(new Date());
+        setLastOverviewRefreshedAt(`${nowWib} WIB`);
+        router.refresh();
+      }
+    } catch {
+      setOverviewRefreshError("Terjadi gangguan jaringan saat memuat ulang data.");
+    } finally {
+      setIsRefreshingOverview(false);
+      overviewRefreshInFlightRef.current = false;
+    }
+  }, [
+    selectedOperationalDateWib,
+    fetchProtestEvents,
+    fetchDailyOverview,
+    fetchProtestStats,
+    fetchMapMarkers,
+    router
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1085,7 +1191,14 @@ export default function CommandCenter({
             setSelectedProtestForModal(id);
             setIsProtestModalOpen(true);
           }}
-          onRefresh={() => handleOperationalDateChange(selectedOperationalDateWib)}
+          onRefresh={handleManualOverviewRefresh}
+          isRefreshing={isRefreshingOverview}
+          refreshError={overviewRefreshError}
+          lastRefreshedAt={lastOverviewRefreshedAt}
+          isInitialUnrasLoading={
+            !hasLoadedInitialProtests && protestEvents.length === 0 && !dailyOverview
+          }
+          isInitialSourcesLoading={!hasLoadedInitialSources && allSources.length === 0}
         />
       ) : !isUnrasRoute ? (
         <>

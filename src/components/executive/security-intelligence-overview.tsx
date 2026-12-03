@@ -37,6 +37,11 @@ interface SecurityIntelligenceOverviewProps {
   onSelectTab: (tab: DashboardTab) => void;
   onSelectProtest: (protestId: string) => void;
   onRefresh?: () => void;
+  isRefreshing?: boolean;
+  refreshError?: string | null;
+  lastRefreshedAt?: string | null;
+  isInitialUnrasLoading?: boolean;
+  isInitialSourcesLoading?: boolean;
 }
 
 const STATUS_PRIORITY: Record<string, number> = {
@@ -86,7 +91,12 @@ export function SecurityIntelligenceOverview({
   mapElement,
   onSelectTab,
   onSelectProtest,
-  onRefresh
+  onRefresh,
+  isRefreshing = false,
+  refreshError = null,
+  lastRefreshedAt = null,
+  isInitialUnrasLoading = false,
+  isInitialSourcesLoading = false
 }: SecurityIntelligenceOverviewProps) {
   // Deduplicate authoritative UNRAS events by canonical event id
   const distinctEvents = useMemo(() => {
@@ -203,6 +213,14 @@ export function SecurityIntelligenceOverview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {lastRefreshedAt && !refreshError && (
+            <span
+              data-testid="overview-last-refreshed"
+              className="text-[11px] font-mono text-emerald-400/90 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20"
+            >
+              Diperbarui {lastRefreshedAt}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 px-3 py-1.5 text-xs font-mono text-slate-200">
             <Calendar className="w-3.5 h-3.5 text-sky-400" />
             <span>{operationalDate} WIB</span>
@@ -210,15 +228,27 @@ export function SecurityIntelligenceOverview({
           {onRefresh && (
             <button
               type="button"
+              data-testid="overview-refresh-btn"
               onClick={onRefresh}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 hover:bg-[#0d1b34] px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 hover:bg-[#0d1b34] disabled:opacity-60 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
-              <span>Muat Ulang</span>
+              <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshing ? "animate-spin" : ""}`} />
+              <span>{isRefreshing ? "Memuat..." : "Muat Ulang"}</span>
             </button>
           )}
         </div>
       </div>
+
+      {refreshError && (
+        <div
+          role="alert"
+          data-testid="overview-refresh-error"
+          className="rounded-xl border border-red-500/40 bg-red-950/35 px-3.5 py-2 text-xs font-medium text-red-200"
+        >
+          {refreshError}
+        </div>
+      )}
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -235,12 +265,21 @@ export function SecurityIntelligenceOverview({
           </div>
           <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
-                {totalEventsCount}
-              </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
-                {monitoringCount} Pemantauan • {completedCount} Selesai
-              </p>
+              {isInitialUnrasLoading ? (
+                <>
+                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
+                    {totalEventsCount}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                    {monitoringCount} Pemantauan • {completedCount} Selesai
+                  </p>
+                </>
+              )}
             </div>
             <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 shrink-0">
               UNRAS
@@ -265,12 +304,21 @@ export function SecurityIntelligenceOverview({
           </div>
           <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className={`text-3xl font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
-                {ongoingCount}
-              </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
-                Sedang berlangsung saat ini
-              </p>
+              {isInitialUnrasLoading ? (
+                <>
+                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className={`text-3xl font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
+                    {ongoingCount}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                    Sedang berlangsung saat ini
+                  </p>
+                </>
+              )}
             </div>
             <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border shrink-0 ${
               ongoingCount > 0
@@ -295,12 +343,21 @@ export function SecurityIntelligenceOverview({
           </div>
           <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-amber-300 leading-none">
-                {scheduledCount}
-              </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
-                Rencana aksi {operationalDate}
-              </p>
+              {isInitialUnrasLoading ? (
+                <>
+                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className="text-3xl font-extrabold font-mono tabular-nums text-amber-300 leading-none">
+                    {scheduledCount}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                    Rencana aksi {operationalDate}
+                  </p>
+                </>
+              )}
             </div>
             <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-300 shrink-0">
               JADWAL
@@ -321,12 +378,21 @@ export function SecurityIntelligenceOverview({
           </div>
           <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none truncate">
-                {estimatedCrowdDisplay}
-              </p>
-              <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
-                Akumulasi estimasi massa kegiatan UNRAS
-              </p>
+              {isInitialUnrasLoading ? (
+                <>
+                  <div className="h-[30px] w-20 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1.5 h-[16px] w-44 rounded bg-slate-800/60 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none truncate">
+                    {estimatedCrowdDisplay}
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                    Akumulasi estimasi massa kegiatan UNRAS
+                  </p>
+                </>
+              )}
             </div>
             <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 shrink-0">
               ESTIMASI
@@ -387,7 +453,12 @@ export function SecurityIntelligenceOverview({
                 SYSTEM HEALTH
               </p>
               <p className="text-xs font-mono font-semibold text-slate-200 truncate">
-                {totalSources} Sumber • {uptimePct}% Kesiapan
+                {isInitialSourcesLoading ? (
+                  <span className="inline-block h-3.5 w-16 align-middle rounded bg-slate-800/80 animate-pulse" />
+                ) : (
+                  `${totalSources} Sumber`
+                )}{" "}
+                • {uptimePct}% Kesiapan
               </p>
             </div>
           </div>
@@ -456,8 +527,22 @@ export function SecurityIntelligenceOverview({
             </div>
 
             {previewCameras.length === 0 ? (
-              <div className="rounded-xl border border-sky-500/15 bg-slate-950/60 p-6 min-h-[168px] flex items-center justify-center text-center text-xs text-slate-400">
-                Belum ada kamera pratinjau aktif. Buka Multi-View untuk memilih kamera.
+              <div
+                data-testid="overview-cctv-skeleton"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"
+              >
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className="w-full min-w-0 box-border rounded-xl border border-sky-500/20 bg-[#050a14] overflow-hidden flex flex-col"
+                  >
+                    <div className="w-full aspect-video bg-slate-900/75 animate-pulse" />
+                    <div className="w-full px-2.5 py-2 border-t border-sky-500/15 bg-[#070d18] space-y-1.5">
+                      <div className="h-[14px] w-3/4 rounded bg-slate-800/80 animate-pulse" />
+                      <div className="h-[12px] w-1/2 rounded bg-slate-800/60 animate-pulse" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
@@ -512,7 +597,23 @@ export function SecurityIntelligenceOverview({
             </div>
 
             <div className="space-y-2.5 min-h-[220px] xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-1">
-              {feedEvents.length === 0 ? (
+              {isInitialUnrasLoading ? (
+                [0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    data-testid="overview-unras-report-skeleton"
+                    className="w-full rounded-xl border border-sky-500/15 bg-slate-950/60 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-3 w-20 rounded bg-slate-800/80 animate-pulse" />
+                      <div className="h-4 w-20 rounded bg-slate-800/75 animate-pulse" />
+                    </div>
+                    <div className="h-3.5 w-3/4 rounded bg-slate-800/85 animate-pulse" />
+                    <div className="h-3 w-full rounded bg-slate-800/60 animate-pulse" />
+                    <div className="h-2.5 w-1/3 rounded bg-slate-800/50 animate-pulse" />
+                  </div>
+                ))
+              ) : feedEvents.length === 0 ? (
                 <div className="h-full flex items-center justify-center py-4 text-center">
                   <p className="text-xs text-slate-400">
                     Tidak ada pembaruan UNRAS aktif pada hari operasional ini.
@@ -605,14 +706,24 @@ export function SecurityIntelligenceOverview({
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <span className="text-xl font-extrabold font-mono text-white leading-none block">
-                  {protestEvents.length}
-                </span>
+                {isInitialUnrasLoading ? (
+                  <div className="h-5 w-8 ml-auto rounded bg-slate-800/80 animate-pulse" />
+                ) : (
+                  <span className="text-xl font-extrabold font-mono text-white leading-none block">
+                    {protestEvents.length}
+                  </span>
+                )}
                 <span className="text-[10px] text-[#98A4B8]">Total Kegiatan UNRAS</span>
               </div>
             </div>
 
-            <svg
+            {isInitialUnrasLoading ? (
+              <div
+                data-testid="overview-activity-chart-skeleton"
+                className="w-full h-20 rounded-xl bg-slate-900/70 animate-pulse"
+              />
+            ) : (
+              <svg
               viewBox="0 0 280 80"
               className="w-full h-20 select-none"
               role="img"
@@ -657,6 +768,7 @@ export function SecurityIntelligenceOverview({
                 </g>
               ))}
             </svg>
+            )}
           </div>
 
           {/* SYSTEM HEALTH */}
