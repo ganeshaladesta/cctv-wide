@@ -64,7 +64,6 @@ export default function Loading() {
           </div>
           <div className="flex items-center gap-2">
             <div className="h-8 w-32 rounded-xl bg-slate-800/70 animate-pulse" />
-            <div className="h-8 w-28 rounded-xl bg-slate-800/70 animate-pulse" />
           </div>
         </div>
 
@@ -112,7 +111,7 @@ export default function Loading() {
                 <div className="h-8 w-56 rounded bg-slate-800/75 animate-pulse" />
                 <div className="h-7 w-36 rounded-lg bg-slate-800/75 animate-pulse" />
               </div>
-              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[300px] sm:h-[340px] xl:h-[clamp(340px,43dvh,465px)] animate-pulse" />
+              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[285px] sm:h-[320px] xl:h-[clamp(320px,40dvh,435px)] animate-pulse" />
             </div>
 
             {/* CCTV Monitoring Card Skeleton */}

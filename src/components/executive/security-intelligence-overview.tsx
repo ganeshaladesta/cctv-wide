@@ -9,7 +9,6 @@ import {
   Compass,
   Layers,
   Radio,
-  RefreshCw,
   ShieldAlert,
   Users,
   Video
@@ -36,10 +35,6 @@ interface SecurityIntelligenceOverviewProps {
   mapElement: React.ReactNode;
   onSelectTab: (tab: DashboardTab) => void;
   onSelectProtest: (protestId: string) => void;
-  onRefresh?: () => void;
-  isRefreshing?: boolean;
-  refreshError?: string | null;
-  lastRefreshedAt?: string | null;
   isInitialUnrasLoading?: boolean;
   isInitialSourcesLoading?: boolean;
 }
@@ -91,10 +86,6 @@ export function SecurityIntelligenceOverview({
   mapElement,
   onSelectTab,
   onSelectProtest,
-  onRefresh,
-  isRefreshing = false,
-  refreshError = null,
-  lastRefreshedAt = null,
   isInitialUnrasLoading = false,
   isInitialSourcesLoading = false
 }: SecurityIntelligenceOverviewProps) {
@@ -213,42 +204,12 @@ export function SecurityIntelligenceOverview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {lastRefreshedAt && !refreshError && (
-            <span
-              data-testid="overview-last-refreshed"
-              className="text-[11px] font-mono text-emerald-400/90 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20"
-            >
-              Diperbarui {lastRefreshedAt}
-            </span>
-          )}
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 px-3 py-1.5 text-xs font-mono text-slate-200">
             <Calendar className="w-3.5 h-3.5 text-sky-400" />
             <span>{operationalDate} WIB</span>
           </span>
-          {onRefresh && (
-            <button
-              type="button"
-              data-testid="overview-refresh-btn"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 hover:bg-[#0d1b34] disabled:opacity-60 disabled:cursor-not-allowed px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${isRefreshing ? "animate-spin" : ""}`} />
-              <span>{isRefreshing ? "Memuat..." : "Muat Ulang"}</span>
-            </button>
-          )}
         </div>
       </div>
-
-      {refreshError && (
-        <div
-          role="alert"
-          data-testid="overview-refresh-error"
-          className="rounded-xl border border-red-500/40 bg-red-950/35 px-3.5 py-2 text-xs font-medium text-red-200"
-        >
-          {refreshError}
-        </div>
-      )}
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
@@ -497,7 +458,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[300px] sm:h-[340px] xl:h-[clamp(340px,43dvh,465px)] xl:flex-1 xl:min-h-[clamp(340px,43dvh,465px)]">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[285px] sm:h-[320px] xl:h-[clamp(320px,40dvh,435px)] xl:flex-1 xl:min-h-[clamp(320px,40dvh,435px)]">
               {mapElement}
             </div>
           </div>

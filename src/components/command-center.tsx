@@ -99,16 +99,12 @@ export default function CommandCenter({
   initialCameras,
   initialTab
 }: CommandCenterProps) {
-  const [stats, setStats] = useState<DashboardStats>(initialStats);
+  const [stats] = useState<DashboardStats>(initialStats);
   const [provinces] = useState<Province[]>(initialProvinces);
   const [allCities, setAllCities] = useState<City[]>([]);
   const [allSources, setAllSources] = useState<CCTVSource[]>([]);
-  const [isRefreshingOverview, setIsRefreshingOverview] = useState(false);
-  const [overviewRefreshError, setOverviewRefreshError] = useState<string | null>(null);
-  const [lastOverviewRefreshedAt, setLastOverviewRefreshedAt] = useState<string | null>(null);
   const [hasLoadedInitialProtests, setHasLoadedInitialProtests] = useState(false);
   const [hasLoadedInitialSources, setHasLoadedInitialSources] = useState(false);
-  const overviewRefreshInFlightRef = useRef(false);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -673,77 +669,6 @@ export default function CommandCenter({
     [buildFilterParams]
   );
 
-  // Manual Command Center refresh: re-fetches UNRAS, CCTV stats, markers, and sources without resetting UI/map state
-  const handleManualOverviewRefresh = useCallback(async () => {
-    if (overviewRefreshInFlightRef.current) return;
-    overviewRefreshInFlightRef.current = true;
-    setIsRefreshingOverview(true);
-    setOverviewRefreshError(null);
-
-    try {
-      const fetchCctvStats = async (): Promise<boolean> => {
-        const res = await fetch("/api/stats", { cache: "no-store" });
-        if (!res.ok) return false;
-        const json = (await res.json()) as DashboardStats;
-        if (typeof json.total_cameras === "number") {
-          setStats(json);
-          return true;
-        }
-        return false;
-      };
-
-      const fetchSourcesFresh = async (): Promise<boolean> => {
-        const res = await fetch("/api/sources", { cache: "no-store" });
-        if (!res.ok) return false;
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
-          setAllSources(json.data);
-          return true;
-        }
-        return false;
-      };
-
-      const results = await Promise.allSettled([
-        fetchProtestEvents(selectedOperationalDateWib, true),
-        fetchDailyOverview(selectedOperationalDateWib, true),
-        fetchProtestStats(true),
-        fetchCctvStats(),
-        fetchMapMarkers(undefined, true),
-        fetchSourcesFresh()
-      ]);
-
-      const anyFailed = results.some(
-        (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value)
-      );
-
-      if (anyFailed) {
-        setOverviewRefreshError("Gagal memperbarui sebagian data dasbor. Silakan coba lagi.");
-      } else {
-        const nowWib = new Intl.DateTimeFormat("id-ID", {
-          timeZone: "Asia/Jakarta",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false
-        }).format(new Date());
-        setLastOverviewRefreshedAt(`${nowWib} WIB`);
-        router.refresh();
-      }
-    } catch {
-      setOverviewRefreshError("Terjadi gangguan jaringan saat memuat ulang data.");
-    } finally {
-      setIsRefreshingOverview(false);
-      overviewRefreshInFlightRef.current = false;
-    }
-  }, [
-    selectedOperationalDateWib,
-    fetchProtestEvents,
-    fetchDailyOverview,
-    fetchProtestStats,
-    fetchMapMarkers,
-    router
-  ]);
-
   useEffect(() => {
     const controller = new AbortController();
     const isInitialMount = !hasMountedFilterRef.current;
@@ -1191,10 +1116,6 @@ export default function CommandCenter({
             setSelectedProtestForModal(id);
             setIsProtestModalOpen(true);
           }}
-          onRefresh={handleManualOverviewRefresh}
-          isRefreshing={isRefreshingOverview}
-          refreshError={overviewRefreshError}
-          lastRefreshedAt={lastOverviewRefreshedAt}
           isInitialUnrasLoading={
             !hasLoadedInitialProtests && protestEvents.length === 0 && !dailyOverview
           }
