@@ -103,10 +103,10 @@ export default function Loading() {
         </div>
 
         {/* 12-Column Asymmetric Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
           <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
             {/* Map Card Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 flex flex-col gap-2.5 shrink-0">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 flex flex-col gap-2.5 xl:flex-1">
               <div className="flex items-center justify-between">
                 <div className="h-8 w-56 rounded bg-slate-800/75 animate-pulse" />
                 <div className="h-7 w-36 rounded-lg bg-slate-800/75 animate-pulse" />
@@ -139,9 +139,9 @@ export default function Loading() {
 
           <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
             {/* UNRAS Report Card Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 flex flex-col gap-2.5">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 flex flex-col gap-2.5 xl:flex-1">
               <div className="h-8 w-52 rounded bg-slate-800/75 animate-pulse" />
-              <div className="space-y-2 max-h-[218px] overflow-hidden">
+              <div className="space-y-2 max-h-[218px] xl:max-h-none xl:flex-1 overflow-hidden">
                 {[0, 1].map((i) => (
                   <div
                     key={i}

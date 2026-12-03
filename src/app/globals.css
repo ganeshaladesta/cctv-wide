@@ -243,20 +243,21 @@
     box-shadow: 0 0 0 2px var(--accent-blue-soft);
   }
 
-  /* Centralized Responsive Map Frame Sizing (Overview) */
+  /* Centralized Responsive Map Frame Sizing (Overview — independent of browser chrome / F11 height) */
   .ee-map-frame-overview {
-    height: 230px;
+    height: 240px;
   }
 
   @media (min-width: 640px) {
     .ee-map-frame-overview {
-      height: 260px;
+      height: 280px;
     }
   }
 
   @media (min-width: 1280px) {
     .ee-map-frame-overview {
-      height: clamp(260px, 31dvh, 340px);
+      height: 332px;
+      min-height: 300px;
     }
   }
 }

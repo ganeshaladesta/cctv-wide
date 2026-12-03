@@ -430,11 +430,11 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
         <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
           {/* LIVE SITUATIONAL MAP */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 flex flex-col gap-2.5 shrink-0">
+          <div className="rounded-2xl ee-tech-panel p-3.5 flex flex-col gap-2.5 xl:flex-1 xl:min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
@@ -458,7 +458,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 ee-map-frame-overview">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 ee-map-frame-overview xl:flex-1">
               {mapElement}
             </div>
           </div>
@@ -542,9 +542,9 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
+        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0 xl:min-h-0">
           {/* INTELLIGENCE FEED */}
-          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-2.5">
+          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-2.5 xl:flex-1 xl:min-h-0">
             <div className="flex items-center gap-2.5 shrink-0">
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
@@ -557,7 +557,7 @@ export function SecurityIntelligenceOverview({
               </div>
             </div>
 
-            <div className="space-y-2 max-h-[218px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[218px] xl:max-h-none xl:flex-1 xl:min-h-0 overflow-y-auto pr-1">
               {isInitialUnrasLoading ? (
                 [0, 1, 2].map((idx) => (
                   <div
