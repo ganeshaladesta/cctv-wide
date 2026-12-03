@@ -55,8 +55,8 @@ export default function Loading() {
       </div>
 
       {/* Overview Body Skeleton */}
-      <div className="w-full px-2.5 sm:px-4 lg:px-6 py-3">
-        <div className="max-w-[1600px] w-full mx-auto space-y-4">
+      <div className="w-full px-2.5 sm:px-4 lg:px-6 py-2">
+        <div className="max-w-[1600px] w-full mx-auto space-y-3">
         {/* Top Banner */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1.5">
@@ -104,8 +104,8 @@ export default function Loading() {
         </div>
 
         {/* 12-Column Asymmetric Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
-          <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start xl:items-stretch">
+          <div className="xl:col-span-8 flex flex-col gap-3 min-w-0">
             {/* Map Card Skeleton */}
             <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 flex flex-col gap-2.5 xl:flex-1">
               <div className="flex items-center justify-between">
@@ -116,7 +116,7 @@ export default function Loading() {
             </div>
 
             {/* CCTV Monitoring Card Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 space-y-3 shrink-0">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 space-y-2.5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="h-8 w-44 rounded bg-slate-800/75 animate-pulse" />
                 <div className="h-4 w-28 rounded bg-slate-800/70 animate-pulse" />
@@ -138,9 +138,9 @@ export default function Loading() {
             </div>
           </div>
 
-          <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
+          <div className="xl:col-span-4 flex flex-col gap-3 min-w-0">
             {/* UNRAS Report Card Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 flex flex-col gap-2.5 xl:flex-1">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 flex flex-col gap-2 xl:flex-1">
               <div className="h-8 w-52 rounded bg-slate-800/75 animate-pulse" />
               <div className="space-y-2 max-h-[218px] xl:max-h-none xl:flex-1 overflow-hidden">
                 {[0, 1].map((i) => (
@@ -161,13 +161,13 @@ export default function Loading() {
             </div>
 
             {/* Activity Chart Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 space-y-3 shrink-0">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 space-y-2.5 shrink-0">
               <div className="h-8 w-48 rounded bg-slate-800/75 animate-pulse" />
               <div className="h-20 w-full rounded-xl bg-slate-900/70 animate-pulse" />
             </div>
 
             {/* System Health Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 space-y-3 shrink-0">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 space-y-2.5 shrink-0">
               <div className="h-8 w-40 rounded bg-slate-800/75 animate-pulse" />
               <div className="grid grid-cols-3 gap-2">
                 {[0, 1, 2].map((i) => (
