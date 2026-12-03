@@ -21,7 +21,7 @@ import {
   Activity
 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/branding";
-import { useFavorites, usePrefersReducedMotion } from "@/lib/hooks";
+import { clearFavoritesUserCache, useFavorites, usePrefersReducedMotion } from "@/lib/hooks";
 import { EagleEyesLogo } from "@/components/motion-ui";
 import { EASE_STANDARD, SPRINGS } from "@/lib/motion";
 import { clearAnalyticsCache } from "@/lib/analytics-cache";
@@ -284,6 +284,7 @@ export function ResponsiveHeader({
     setLoggingOut(true);
     try {
       clearAnalyticsCache();
+      clearFavoritesUserCache();
       await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin"

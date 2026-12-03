@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   Calendar,
   Compass,
+  Heart,
   Layers,
   Radio,
+  RefreshCw,
   ShieldAlert,
   Users,
   Video
@@ -20,6 +24,7 @@ import {
   ProtestStats
 } from "@/lib/types/protests";
 import { normalizeProtestStatus } from "@/lib/unras-helpers";
+import { useFavorites } from "@/lib/hooks";
 import { DashboardTab } from "@/components/branding";
 import { ProgramsCard } from "@/components/motion-ui";
 import CCTVPlayer from "@/components/cctv-player";
@@ -31,10 +36,10 @@ interface SecurityIntelligenceOverviewProps {
   dailyOverview?: DailyUnrasSituationOverview | null;
   operationalDate: string;
   totalSources: number;
-  previewCameras: Camera[];
   mapElement: React.ReactNode;
   onSelectTab: (tab: DashboardTab) => void;
   onSelectProtest: (protestId: string) => void;
+  onSelectCamera?: (camera: Camera) => void;
   isInitialUnrasLoading?: boolean;
   isInitialSourcesLoading?: boolean;
 }
@@ -82,13 +87,66 @@ export function SecurityIntelligenceOverview({
   dailyOverview,
   operationalDate,
   totalSources,
-  previewCameras,
   mapElement,
   onSelectTab,
   onSelectProtest,
+  onSelectCamera,
   isInitialUnrasLoading = false,
   isInitialSourcesLoading = false
 }: SecurityIntelligenceOverviewProps) {
+  const { favorites, hydrated: favoritesHydrated } = useFavorites();
+  const [favoriteCameras, setFavoriteCameras] = useState<Camera[]>([]);
+  const [loadingFavorites, setLoadingFavorites] = useState(false);
+  const [favoritesError, setFavoritesError] = useState<string | null>(null);
+  const [favoritesRetryTick, setFavoritesRetryTick] = useState(0);
+
+  const topFavoriteIds = useMemo(
+    () => favorites.slice(0, 4).map((f) => f.cameraId),
+    [favorites]
+  );
+  const topFavoriteIdsKey = topFavoriteIds.join(",");
+
+  useEffect(() => {
+    if (!favoritesHydrated) return;
+    if (!topFavoriteIdsKey) {
+      setFavoriteCameras([]);
+      setLoadingFavorites(false);
+      setFavoritesError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingFavorites(true);
+    setFavoritesError(null);
+
+    fetch(
+      `/api/cameras?ids=${encodeURIComponent(topFavoriteIdsKey)}&limit=all`,
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json) => {
+        const list: Camera[] = Array.isArray(json?.data) ? json.data : [];
+        const byId = new Map(list.map((c) => [c.id, c]));
+        const ordered = topFavoriteIdsKey
+          .split(",")
+          .map((id) => byId.get(id))
+          .filter((cam): cam is Camera => Boolean(cam));
+        setFavoriteCameras(ordered);
+        setLoadingFavorites(false);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setFavoritesError(
+          err instanceof Error ? err.message : "Gagal memuat kamera favorit."
+        );
+        setLoadingFavorites(false);
+      });
+
+    return () => controller.abort();
+  }, [favoritesHydrated, topFavoriteIdsKey, favoritesRetryTick]);
   // Deduplicate authoritative UNRAS events by canonical event id
   const distinctEvents = useMemo(() => {
     const byId = new Map<string, ProtestEvent>();
@@ -486,7 +544,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            {previewCameras.length === 0 ? (
+            {!favoritesHydrated || loadingFavorites ? (
               <div
                 data-testid="overview-cctv-skeleton"
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"
@@ -504,9 +562,56 @@ export function SecurityIntelligenceOverview({
                   </div>
                 ))}
               </div>
+            ) : favoritesError ? (
+              <div
+                data-testid="overview-cctv-error"
+                className="rounded-xl border border-red-500/25 bg-red-950/20 px-4 py-6 text-center space-y-2.5"
+              >
+                <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-red-500/15 border border-red-500/25 text-red-400">
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-semibold text-white">
+                  Gagal memuat kamera CCTV favorit ({favoritesError})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setFavoritesRetryTick((t) => t + 1)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Coba Lagi</span>
+                </button>
+              </div>
+            ) : favoriteCameras.length === 0 ? (
+              <div
+                data-testid="overview-cctv-empty"
+                className="rounded-xl border border-sky-500/15 bg-[#050a14]/70 px-4 py-6 text-center space-y-2.5"
+              >
+                <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
+                  <Heart className="w-4 h-4" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-white">
+                    Belum ada CCTV favorit yang dipilih
+                  </p>
+                  <p className="text-[11px] text-[#98A4B8]">
+                    Tambahkan kamera ke Favorite CCTV untuk memantau hingga 4 kamera default di Overview.
+                  </p>
+                </div>
+                <Link
+                  href="/favorites"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors"
+                >
+                  <span>Buka Favorite CCTV</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
-                {previewCameras.slice(0, 4).map((cam) => (
+              <div
+                data-testid="overview-cctv-grid"
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"
+              >
+                {favoriteCameras.map((cam) => (
                   <div
                     key={cam.id}
                     className="w-full min-w-0 box-border rounded-xl border border-sky-500/20 bg-[#050a14] overflow-hidden flex flex-col shadow-[0_8px_24px_-14px_rgba(0,0,0,0.75)]"
@@ -519,7 +624,11 @@ export function SecurityIntelligenceOverview({
                         className="rounded-none border-0 shadow-none min-h-0"
                       />
                     </div>
-                    <div className="w-full min-w-0 box-border px-2.5 py-2 border-t border-sky-500/15 bg-[#070d18] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => onSelectCamera?.(cam)}
+                      className="w-full min-w-0 box-border px-2.5 py-2 border-t border-sky-500/15 bg-[#070d18] hover:bg-[#0b1526] text-left transition-colors cursor-pointer overflow-hidden"
+                    >
                       <p
                         title={cam.name}
                         className="w-full text-[11px] font-mono font-semibold text-slate-200 truncate"
@@ -532,7 +641,7 @@ export function SecurityIntelligenceOverview({
                       >
                         {cam.city_name} • {cam.province_name}
                       </p>
-                    </div>
+                    </button>
                   </div>
                 ))}
               </div>

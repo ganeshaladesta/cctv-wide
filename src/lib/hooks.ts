@@ -7,14 +7,63 @@ export interface FavoriteRecord {
   addedAt: string;
 }
 
-const FAVORITES_STORAGE_KEY = "scc_eagle_eyes_favorites";
+const FAVORITES_STORAGE_PREFIX = "scc_eagle_eyes_favorites";
 const FAVORITES_SYNC_EVENT = "scc-eagle-eyes-favorites-sync";
 const FIRST_LOAD_SESSION_KEY = "scc_eagle_eyes_first_load_done";
 
-function readFavoritesFromStorage(): FavoriteRecord[] {
+let cachedUserKey: string | null | undefined = undefined;
+let inFlightUserPromise: Promise<string | null> | null = null;
+
+export function clearFavoritesUserCache(): void {
+  cachedUserKey = undefined;
+  inFlightUserPromise = null;
+}
+
+async function resolveFavoritesUserKey(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (cachedUserKey !== undefined) return cachedUserKey;
+  if (inFlightUserPromise) return inFlightUserPromise;
+
+  inFlightUserPromise = fetch("/api/auth/me", {
+    credentials: "same-origin",
+    cache: "no-store"
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        cachedUserKey = null;
+        return null;
+      }
+      const json = await res.json();
+      const rawId = json?.user?.id ?? json?.user?.email;
+      const resolved =
+        typeof rawId === "string" && rawId.trim().length > 0
+          ? rawId.trim()
+          : null;
+      cachedUserKey = resolved;
+      return resolved;
+    })
+    .catch(() => {
+      cachedUserKey = null;
+      return null;
+    })
+    .finally(() => {
+      inFlightUserPromise = null;
+    });
+
+  return inFlightUserPromise;
+}
+
+function getFavoritesStorageKey(userKey: string | null): string | null {
+  if (!userKey) return null;
+  return `${FAVORITES_STORAGE_PREFIX}:${userKey}`;
+}
+
+function readFavoritesFromStorage(userKey: string | null): FavoriteRecord[] {
   if (typeof window === "undefined") return [];
+  const storageKey = getFavoritesStorageKey(userKey);
+  if (!storageKey) return [];
   try {
-    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -44,10 +93,15 @@ function readFavoritesFromStorage(): FavoriteRecord[] {
   }
 }
 
-function writeFavoritesToStorage(records: FavoriteRecord[]): void {
+function writeFavoritesToStorage(
+  userKey: string | null,
+  records: FavoriteRecord[]
+): void {
   if (typeof window === "undefined") return;
+  const storageKey = getFavoritesStorageKey(userKey);
+  if (!storageKey) return;
   try {
-    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(records));
+    window.localStorage.setItem(storageKey, JSON.stringify(records));
     window.dispatchEvent(new CustomEvent(FAVORITES_SYNC_EVENT));
   } catch {}
 }
@@ -55,17 +109,27 @@ function writeFavoritesToStorage(records: FavoriteRecord[]): void {
 export function useFavorites() {
   const [favorites, setFavorites] = useState<FavoriteRecord[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const userKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setFavorites(readFavoritesFromStorage());
-    setHydrated(true);
+    let cancelled = false;
+
+    resolveFavoritesUserKey().then((userKey) => {
+      if (cancelled) return;
+      userKeyRef.current = userKey;
+      setFavorites(readFavoritesFromStorage(userKey));
+      setHydrated(true);
+    });
 
     const handleSync = () => {
-      setFavorites(readFavoritesFromStorage());
+      const activeKey = userKeyRef.current ?? cachedUserKey ?? null;
+      if (activeKey === null && cachedUserKey === undefined) return;
+      setFavorites(readFavoritesFromStorage(activeKey));
     };
     window.addEventListener(FAVORITES_SYNC_EVENT, handleSync);
     window.addEventListener("storage", handleSync);
     return () => {
+      cancelled = true;
       window.removeEventListener(FAVORITES_SYNC_EVENT, handleSync);
       window.removeEventListener("storage", handleSync);
     };
@@ -79,32 +143,36 @@ export function useFavorites() {
   );
 
   const addFavorite = useCallback((cameraId: string) => {
-    if (!cameraId) return;
-    const current = readFavoritesFromStorage();
+    const activeKey = userKeyRef.current ?? cachedUserKey ?? null;
+    if (!cameraId || !activeKey) return;
+    const current = readFavoritesFromStorage(activeKey);
     if (current.some((f) => f.cameraId === cameraId)) return;
     const next: FavoriteRecord[] = [
       { cameraId, addedAt: new Date().toISOString() },
       ...current
     ];
-    writeFavoritesToStorage(next);
+    writeFavoritesToStorage(activeKey, next);
     setFavorites(next);
   }, []);
 
   const removeFavorite = useCallback((cameraId: string) => {
-    const current = readFavoritesFromStorage();
+    const activeKey = userKeyRef.current ?? cachedUserKey ?? null;
+    if (!activeKey) return;
+    const current = readFavoritesFromStorage(activeKey);
     const next = current.filter((f) => f.cameraId !== cameraId);
-    writeFavoritesToStorage(next);
+    writeFavoritesToStorage(activeKey, next);
     setFavorites(next);
   }, []);
 
   const toggleFavorite = useCallback((cameraId: string) => {
-    if (!cameraId) return;
-    const current = readFavoritesFromStorage();
+    const activeKey = userKeyRef.current ?? cachedUserKey ?? null;
+    if (!cameraId || !activeKey) return;
+    const current = readFavoritesFromStorage(activeKey);
     const exists = current.some((f) => f.cameraId === cameraId);
     const next = exists
       ? current.filter((f) => f.cameraId !== cameraId)
       : [{ cameraId, addedAt: new Date().toISOString() }, ...current];
-    writeFavoritesToStorage(next);
+    writeFavoritesToStorage(activeKey, next);
     setFavorites(next);
   }, []);
 

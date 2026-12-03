@@ -1089,11 +1089,7 @@ export default function CommandCenter({
           dailyOverview={dailyOverview}
           operationalDate={selectedOperationalDateWib}
           totalSources={allSources.length}
-          previewCameras={
-            multiViewCameras.length > 0
-              ? multiViewCameras.slice(0, 4)
-              : cameras.filter((c) => c.status === "ONLINE").slice(0, 4)
-          }
+          onSelectCamera={(cam) => handleDirectoryCameraClick(cam.id, cam)}
           mapElement={
             <InteractiveMap
               markers={markers}
