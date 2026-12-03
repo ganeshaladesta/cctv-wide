@@ -158,6 +158,12 @@
   }
 }
 
+@media (min-width: 1280px) {
+  body:has([data-testid="tech-sidebar"]) {
+    padding-left: 15rem;
+  }
+}
+
 /* Custom Refined Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -55,6 +55,7 @@ import { ProtestDashboard } from "@/components/protests/protest-dashboard";
 import { ProtestDetailModal } from "@/components/protests/protest-detail-modal";
 import { ProtestEvent, ProtestStats, DailyUnrasSituationOverview } from "@/lib/types/protests";
 import { ExecutiveKpiStrip } from "@/components/executive/executive-kpi-strip";
+import { SecurityIntelligenceOverview } from "@/components/executive/security-intelligence-overview";
 import { UnrasPriorityPanel } from "@/components/executive/unras-priority-panel";
 import { OperationalAlertsPanel } from "@/components/executive/operational-alerts-panel";
 import { RegionalDistributionMatrix } from "@/components/executive/regional-distribution-matrix";
@@ -106,7 +107,7 @@ export default function CommandCenter({
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab") as DashboardTab | null;
-      const validTabs: DashboardTab[] = ["map", "multiview", "directory", "provinces", "favorites", "protests"];
+      const validTabs: DashboardTab[] = ["overview", "map", "multiview", "directory", "provinces", "favorites", "protests"];
       if (tabParam && validTabs.includes(tabParam)) {
         return tabParam;
       }
@@ -114,7 +115,7 @@ export default function CommandCenter({
         return "protests";
       }
     }
-    return initialTab || "map";
+    return initialTab || "overview";
   });
 
   // Navigation state URL synchronization
@@ -127,13 +128,13 @@ export default function CommandCenter({
     const handlePopState = () => {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab") as DashboardTab | null;
-      const validTabs: DashboardTab[] = ["map", "multiview", "directory", "provinces", "favorites", "protests"];
+      const validTabs: DashboardTab[] = ["overview", "map", "multiview", "directory", "provinces", "favorites", "protests"];
       if (tabParam && validTabs.includes(tabParam)) {
         setActiveTab(tabParam);
       } else if (window.location.pathname === "/unras" || window.location.pathname === "/protests") {
         setActiveTab("protests");
       } else {
-        setActiveTab("map");
+        setActiveTab("overview");
       }
     };
 
@@ -973,6 +974,7 @@ export default function CommandCenter({
       <div className="px-2.5 sm:px-4 lg:px-6 pt-2">
         <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-[#060f1f]/80 border border-sky-500/20 p-1">
           {[
+            { tab: "overview" as const, label: "Overview" },
             { tab: "map" as const, label: "Peta Interaktif" },
             { tab: "protests" as const, label: "Unjuk Rasa" },
             { tab: "multiview" as const, label: `Multi-View (${multiViewCameras.length})` },
@@ -1000,21 +1002,60 @@ export default function CommandCenter({
         </div>
       </div>
 
-      {/* Executive Security Situational Telemetry Strip (CCTV Readiness & National UNRAS Situation) */}
-      <ExecutiveKpiStrip
-        cctvStats={stats}
-        unrasStats={protestStats}
-        activeProtests={protestEvents}
-        dailyOverview={dailyOverview}
-        operationalDate={selectedOperationalDateWib}
-        onSelectTab={setActiveTab}
-      />
+      {activeTab === "overview" ? (
+        <SecurityIntelligenceOverview
+          cctvStats={stats}
+          unrasStats={protestStats}
+          protestEvents={protestEvents}
+          dailyOverview={dailyOverview}
+          operationalDate={selectedOperationalDateWib}
+          totalSources={allSources.length}
+          previewCameras={
+            multiViewCameras.length > 0
+              ? multiViewCameras.slice(0, 4)
+              : cameras.filter((c) => c.status === "ONLINE").slice(0, 4)
+          }
+          mapElement={
+            <InteractiveMap
+              markers={markers}
+              provinces={provinces}
+              selectedProvince={selectedProvince}
+              selectedCity={selectedCity}
+              previewCamera={activePreviewCamera}
+              loadingMarkers={loadingMarkers}
+              onMarkerClick={handleMapMarkerClick}
+              onClosePreview={handleCloseCameraInterface}
+              onOpenFullDetail={handleOpenFullDetail}
+              onAddToMultiView={handleAddToMultiView}
+              protestEvents={protestEvents}
+              focusProtestEvent={focusProtestEvent}
+              onProtestMarkerClick={handleProtestMarkerClick}
+            />
+          }
+          onSelectTab={setActiveTab}
+          onSelectProtest={(id) => {
+            setSelectedProtestForModal(id);
+            setIsProtestModalOpen(true);
+          }}
+          onRefresh={() => handleOperationalDateChange(selectedOperationalDateWib)}
+        />
+      ) : (
+        <>
+          {/* Executive Security Situational Telemetry Strip (CCTV Readiness & National UNRAS Situation) */}
+          <ExecutiveKpiStrip
+            cctvStats={stats}
+            unrasStats={protestStats}
+            activeProtests={protestEvents}
+            dailyOverview={dailyOverview}
+            operationalDate={selectedOperationalDateWib}
+            onSelectTab={setActiveTab}
+          />
 
-      {/* Global Search & Animated Morph Dropdown Filter Bar (below Main Navbar) */}
-      <section
-        data-testid="filter-search-toolbar"
-        className="relative z-[40] px-2.5 sm:px-4 lg:px-6 py-2"
-      >
+          {/* Global Search & Animated Morph Dropdown Filter Bar (below Main Navbar) */}
+          <section
+            data-testid="filter-search-toolbar"
+            className="relative z-[40] px-2.5 sm:px-4 lg:px-6 py-2"
+          >
         <div className="max-w-[1600px] mx-auto rounded-2xl ee-shell-surface px-3 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 min-[1400px]:grid-cols-[minmax(195px,1.35fr)_minmax(160px,1.05fr)_minmax(186px,1.2fr)_minmax(186px,1.2fr)_minmax(130px,0.82fr)_minmax(144px,0.92fr)_auto] items-center gap-2">
           {/* Search Input */}
           <div className="relative sm:col-span-2 lg:col-span-6 min-[1400px]:col-span-1 min-w-0">
@@ -1127,6 +1168,8 @@ export default function CommandCenter({
           </div>
         </div>
       </section>
+        </>
+      )}
 
       {/* Main Workspace Area */}
       <main className="relative z-[1] flex-1 max-w-[1600px] w-full mx-auto px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-3.5">
