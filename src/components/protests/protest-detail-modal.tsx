@@ -137,7 +137,7 @@ export function ProtestDetailModal({
     title: string;
     syncStatusText: string;
     kodeUnras?: string;
-    variant?: "success" | "saving" | "error";
+    variant?: "success" | "saving" | "warning" | "error";
     onRetry?: () => void;
   } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -269,28 +269,57 @@ export function ProtestDetailModal({
    */
   const handleDurableSaveAccepted = (
     updatedProtest?: ProtestEvent | null,
-    outboundSync?: { status?: string; job_id?: string | null; attempts?: number } | null
+    outboundSync?: {
+      status?: string;
+      job_id?: string | null;
+      attempts?: number;
+      queued?: boolean;
+      skipped?: boolean;
+      reason?: string;
+    } | null
   ) => {
     const activeId = updatedProtest?.id || protestId;
     const kodeUnras = updatedProtest?.kode_unras || eventData?.kode_unras || "";
     setSaveError(null);
 
+    const isSyncSkipped =
+      outboundSync?.queued === false ||
+      outboundSync?.skipped === true ||
+      outboundSync?.status === "skipped" ||
+      outboundSync?.status === "failed";
+
     setSyncInfo((prev) => ({
-      status: "pending",
+      status: isSyncSkipped
+        ? outboundSync?.status === "failed"
+          ? "failed"
+          : "none"
+        : "pending",
       attempts: outboundSync?.attempts ?? 0,
       max_attempts: 5,
-      last_error: null,
+      last_error: isSyncSkipped ? outboundSync?.reason || null : null,
       processed_at: null,
       last_outbound_synced_at: prev?.last_outbound_synced_at || null,
-      job_id: outboundSync?.job_id || null
+      job_id: isSyncSkipped ? null : outboundSync?.job_id || null
     }));
 
-    setSaveToast({
-      title: "Perubahan berhasil disimpan",
-      syncStatusText: "Menunggu sinkronisasi Excel",
-      kodeUnras
-    });
-    setTimeout(() => setSaveToast(null), 4500);
+    setSaveToast(
+      isSyncSkipped
+        ? {
+            variant: "warning",
+            title: "Status tersimpan, sinkronisasi Excel dilewati",
+            syncStatusText:
+              outboundSync?.reason ||
+              "ID UNRAS (kode_unras) belum tersedia untuk sinkronisasi Excel.",
+            kodeUnras
+          }
+        : {
+            variant: "success",
+            title: "Perubahan berhasil disimpan",
+            syncStatusText: "Menunggu sinkronisasi Excel",
+            kodeUnras
+          }
+    );
+    setTimeout(() => setSaveToast(null), isSyncSkipped ? 6500 : 4500);
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -299,11 +328,20 @@ export function ProtestDetailModal({
             protestId: activeId,
             kodeUnras,
             protest: updatedProtest || null,
-            outbound_sync: {
-              status: "pending",
-              job_id: outboundSync?.job_id || null,
-              attempts: outboundSync?.attempts ?? 0
-            }
+            outbound_sync: isSyncSkipped
+              ? {
+                  status: outboundSync?.status || "skipped",
+                  job_id: null,
+                  attempts: 0,
+                  queued: false,
+                  skipped: true,
+                  reason: outboundSync?.reason
+                }
+              : {
+                  status: "pending",
+                  job_id: outboundSync?.job_id || null,
+                  attempts: outboundSync?.attempts ?? 0
+                }
           }
         })
       );
@@ -494,6 +532,8 @@ export function ProtestDetailModal({
             className={`fixed top-5 right-5 z-[110000] px-4 py-3 bg-[#0D121B]/95 backdrop-blur-md text-white text-xs rounded-2xl shadow-2xl flex items-center gap-3 border pointer-events-auto ${
               toastVariant === "error"
                 ? "border-red-500/50"
+                : toastVariant === "warning"
+                ? "border-amber-500/50"
                 : toastVariant === "saving"
                 ? "border-blue-500/40"
                 : "border-emerald-500/40"
@@ -503,12 +543,14 @@ export function ProtestDetailModal({
               className={`p-1.5 rounded-xl border shrink-0 ${
                 toastVariant === "error"
                   ? "bg-red-500/20 text-red-400 border-red-500/30"
+                  : toastVariant === "warning"
+                  ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
                   : toastVariant === "saving"
                   ? "bg-blue-500/20 text-blue-400 border-blue-500/30"
                   : "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
               }`}
             >
-              {toastVariant === "error" ? (
+              {toastVariant === "error" || toastVariant === "warning" ? (
                 <AlertCircle className="w-4 h-4" />
               ) : toastVariant === "saving" ? (
                 <Clock className="w-4 h-4 animate-spin" />
@@ -521,6 +563,8 @@ export function ProtestDetailModal({
                 className={`font-bold flex items-center gap-1.5 ${
                   toastVariant === "error"
                     ? "text-red-300"
+                    : toastVariant === "warning"
+                    ? "text-amber-300"
                     : toastVariant === "saving"
                     ? "text-blue-300"
                     : "text-emerald-300"
@@ -537,6 +581,8 @@ export function ProtestDetailModal({
                 className={`text-[11px] flex items-center gap-1 font-medium ${
                   toastVariant === "error"
                     ? "text-red-200/90"
+                    : toastVariant === "warning"
+                    ? "text-amber-200/90"
                     : toastVariant === "saving"
                     ? "text-blue-200/90"
                     : "text-amber-300"

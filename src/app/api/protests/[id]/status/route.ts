@@ -52,13 +52,50 @@ export async function POST(request: NextRequest, { params }: Params) {
       user
     );
 
-    let outboundJob = null;
+    let outboundSync: {
+      status: string;
+      job_id: string | null;
+      attempts: number;
+      queued: boolean;
+      skipped?: boolean;
+      reason?: string;
+    } | null = null;
+
     if (updated) {
       try {
-        const queueRes = await enqueueOutboundSync(updated, { origin: "scc", route: "POST /api/protests/[id]/status" });
-        outboundJob = queueRes.job || null;
+        const queueRes = await enqueueOutboundSync(updated, {
+          origin: "scc",
+          route: "POST /api/protests/[id]/status"
+        });
+        if (queueRes.queued && queueRes.job) {
+          outboundSync = {
+            status: queueRes.job.status,
+            job_id: queueRes.job.id,
+            attempts: queueRes.job.attempts,
+            queued: true
+          };
+        } else {
+          outboundSync = {
+            status: "skipped",
+            job_id: null,
+            attempts: 0,
+            queued: false,
+            skipped: true,
+            reason:
+              queueRes.reason ||
+              "Sinkronisasi ke Excel dilewati karena ID UNRAS (kode_unras) kosong atau tidak valid."
+          };
+        }
       } catch (err: any) {
         console.warn("[Outbound Queue Warning]:", err?.message || err);
+        outboundSync = {
+          status: "failed",
+          job_id: null,
+          attempts: 0,
+          queued: false,
+          skipped: true,
+          reason: err?.message || "Gagal mengantrekan sinkronisasi outbound ke Excel."
+        };
       }
     }
 
@@ -66,12 +103,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       success: true,
       message: `Status berhasil diubah menjadi '${toStatus}'.`,
       data: updated,
-      outbound_sync: outboundJob ? {
-        status: outboundJob.status,
-        job_id: outboundJob.id,
-        attempts: outboundJob.attempts,
-        queued: true
-      } : null
+      outbound_sync: outboundSync
     });
   } catch (error: any) {
     return NextResponse.json(
