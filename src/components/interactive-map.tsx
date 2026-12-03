@@ -1574,15 +1574,22 @@ export default function InteractiveMap({
     );
   };
 
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      mapRef.current?.invalidateSize({ animate: false });
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
   const toggleFullscreen = () => {
     const el = wrapRef.current;
     if (!el) return;
     if (!document.fullscreenElement) {
       el.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
     }
   };
 
@@ -1980,8 +1987,8 @@ export default function InteractiveMap({
           <button
             type="button"
             onClick={toggleFullscreen}
-            title="Peta Layar Penuh"
-            aria-label="Peta Layar Penuh"
+            title={isFullscreen ? "Keluar Layar Penuh (Esc)" : "Layar Penuh Browser"}
+            aria-label={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh Browser"}
             className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
           >
             {isFullscreen ? (

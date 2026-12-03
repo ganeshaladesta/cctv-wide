@@ -8,7 +8,6 @@ import {
   Calendar,
   Compass,
   Layers,
-  Maximize2,
   Radio,
   RefreshCw,
   ShieldAlert,
@@ -419,14 +418,15 @@ export function SecurityIntelligenceOverview({
               <button
                 type="button"
                 onClick={() => onSelectTab("map")}
+                title="Buka tampilan ruang kerja Peta Interaktif"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-sky-300 transition-colors cursor-pointer"
               >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Peta Penuh</span>
+                <span>Buka Peta Interaktif</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[300px] sm:h-[340px] xl:h-auto xl:min-h-[280px] xl:flex-1">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[300px] sm:h-[340px] xl:h-[clamp(340px,43dvh,465px)] xl:flex-1 xl:min-h-[clamp(340px,43dvh,465px)]">
               {mapElement}
             </div>
           </div>
@@ -496,10 +496,10 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
+        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0 xl:min-h-0">
           {/* INTELLIGENCE FEED */}
-          <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
-            <div className="flex items-center gap-2.5">
+          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-3 xl:flex-1 xl:min-h-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
@@ -511,7 +511,7 @@ export function SecurityIntelligenceOverview({
               </div>
             </div>
 
-            <div className="space-y-2.5 xl:h-[296px] xl:overflow-y-auto xl:pr-1">
+            <div className="space-y-2.5 min-h-[220px] xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-1">
               {feedEvents.length === 0 ? (
                 <div className="h-full flex items-center justify-center py-4 text-center">
                   <p className="text-xs text-slate-400">
@@ -578,7 +578,7 @@ export function SecurityIntelligenceOverview({
               )}
             </div>
 
-            <div className="pt-1 text-right">
+            <div className="pt-1 text-right shrink-0 border-t border-sky-500/10">
               <button
                 type="button"
                 onClick={() => onSelectTab("protests")}
@@ -591,7 +591,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* INCIDENT ACTIVITY */}
-          <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
+          <div className="rounded-2xl ee-tech-panel p-4 space-y-3 shrink-0">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
@@ -660,7 +660,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* SYSTEM HEALTH */}
-          <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
+          <div className="rounded-2xl ee-tech-panel p-4 space-y-3 shrink-0">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
