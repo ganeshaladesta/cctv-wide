@@ -528,29 +528,32 @@ export function ProtestDashboard({
   return (
     <div className="w-full space-y-5">
       {/* Top Banner & Action Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-[#0D121B] border border-[var(--border-default)]">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] shadow-[0_8px_30px_rgba(2,12,27,0.5)]">
+        <div className="space-y-1">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+            OPERATIONAL INTELLIGENCE
+          </p>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-wide uppercase">
+            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-white uppercase">
               Monitoring Unjuk Rasa & Situasi Lapangan
             </h1>
           </div>
-          <p className="text-xs text-[#98A4B8] mt-0.5">
+          <p className="text-xs sm:text-sm text-slate-300">
             Pusat pemantauan terpadu aksi unjuk rasa, eskalasi massa, dan integrasi pengawasan CCTV spasial.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {/* Data Refresh Button */}
           <button
             type="button"
             onClick={() => handleDataRefresh(false)}
             disabled={dataRefreshing}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#161C2B] hover:bg-[#1E2638] text-[#98A4B8] hover:text-white border border-[var(--border-default)] transition-colors flex items-center gap-1.5"
+            className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-sky-500/30 transition-colors flex items-center gap-1.5"
             title="Muat ulang data terbaru dari database (tanpa mengubah data sumber)"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${dataRefreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${dataRefreshing ? "animate-spin" : ""}`} />
             <span>{dataRefreshing ? "Memuat..." : "Segarkan Tampilan"}</span>
           </button>
 
@@ -558,7 +561,7 @@ export function ProtestDashboard({
           <button
             type="button"
             onClick={() => setIsSyncOpen(true)}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#161C2B] hover:bg-[#1E2638] text-[#98A4B8] hover:text-white border border-[var(--border-default)] transition-colors flex items-center gap-1.5"
+            className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-sky-500/30 transition-colors flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
             <span>Sinkronisasi OneDrive</span>
@@ -568,7 +571,7 @@ export function ProtestDashboard({
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20 transition-all flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Tambah Aksi Manual</span>
@@ -579,81 +582,81 @@ export function ProtestDashboard({
       {/* Exactly Four Primary KPI Cards (Source Excel Status) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Jumlah Total Unras */}
-        <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)]">
+        <div className="p-4 rounded-2xl ee-tech-panel">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[#98A4B8] font-medium">Jumlah Total Unras</span>
-            <Layers className="w-3.5 h-3.5 text-blue-400" />
+            <span className="text-xs text-slate-300 font-medium">Jumlah Total Unras</span>
+            <Layers className="w-3.5 h-3.5 text-sky-400" />
           </div>
-          <div className="text-2xl font-black text-white mt-1">
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-white mt-1">
             {statsLoading && !stats ? (
-              <div className="h-8 w-16 bg-white/10 rounded-lg animate-pulse my-1" />
+              <div className="h-8 w-16 bg-slate-800/80 rounded-lg animate-pulse my-1" />
             ) : (
               stats?.total_events ?? 0
             )}
           </div>
-          <span className="text-[10px] text-[#64748B] block mt-0.5">Seluruh aksi tercatat di sistem</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">Seluruh aksi tercatat di sistem</span>
         </div>
 
         {/* Card 2: Sedang Berlangsung */}
-        <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)]">
+        <div className="p-4 rounded-2xl ee-tech-panel">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[#98A4B8] font-medium">Sedang Berlangsung</span>
-              <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-red-500/10 text-red-400 font-semibold border border-red-500/20">Sumber Excel</span>
+              <span className="text-xs text-slate-300 font-medium">Sedang Berlangsung</span>
+              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 font-semibold border border-red-500/30">Sumber Excel</span>
             </div>
             <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
           </div>
-          <div className="text-2xl font-black text-red-400 mt-1">
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-red-400 mt-1">
             {statsLoading && !stats ? (
               <div className="h-8 w-16 bg-red-500/10 rounded-lg animate-pulse my-1" />
             ) : (
               stats?.source_status_ongoing ?? 0
             )}
           </div>
-          <span className="text-[10px] text-[#64748B] block mt-0.5">Aksi berlangsung di lapangan (Excel)</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">Aksi berlangsung di lapangan (Excel)</span>
         </div>
 
         {/* Card 3: Belum Berlangsung */}
-        <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)]">
+        <div className="p-4 rounded-2xl ee-tech-panel">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[#98A4B8] font-medium">Belum Berlangsung</span>
-              <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-400 font-semibold border border-amber-500/20">Sumber Excel</span>
+              <span className="text-xs text-slate-300 font-medium">Belum Berlangsung</span>
+              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold border border-amber-500/30">Sumber Excel</span>
             </div>
             <Clock className="w-3.5 h-3.5 text-amber-400" />
           </div>
-          <div className="text-2xl font-black text-amber-400 mt-1">
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-amber-300 mt-1">
             {statsLoading && !stats ? (
               <div className="h-8 w-16 bg-amber-500/10 rounded-lg animate-pulse my-1" />
             ) : (
               stats?.source_status_scheduled ?? 0
             )}
           </div>
-          <span className="text-[10px] text-[#64748B] block mt-0.5">Terdaftar belum berlangsung (Excel)</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">Terdaftar belum berlangsung (Excel)</span>
         </div>
 
         {/* Card 4: Selesai */}
-        <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)]">
+        <div className="p-4 rounded-2xl ee-tech-panel">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-[#98A4B8] font-medium">Selesai</span>
-              <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">Sumber Excel</span>
+              <span className="text-xs text-slate-300 font-medium">Selesai</span>
+              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold border border-emerald-500/30">Sumber Excel</span>
             </div>
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
           </div>
-          <div className="text-2xl font-black text-emerald-400 mt-1">
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-400 mt-1">
             {statsLoading && !stats ? (
               <div className="h-8 w-16 bg-emerald-500/10 rounded-lg animate-pulse my-1" />
             ) : (
               stats?.source_status_completed ?? 0
             )}
           </div>
-          <span className="text-[10px] text-[#64748B] block mt-0.5">Selesai dilaporkan (Excel)</span>
+          <span className="text-[10px] text-slate-400 block mt-0.5">Selesai dilaporkan (Excel)</span>
         </div>
       </div>
 
       {/* Secondary Status Strip: Operator Dispositions & Unspecified Source Counter */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl bg-[#080C14] border border-[var(--border-default)]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl bg-[#071122]/80 border border-sky-500/20">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
             Disposisi Operator SCC

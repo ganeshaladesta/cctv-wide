@@ -142,7 +142,7 @@ export function MobileNavigation({
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
           transition={SPRINGS.drawer}
-          className="xl:hidden border-t border-[var(--border-subtle)] bg-[#090C12]/95 px-3 sm:px-4 py-3 space-y-3 overflow-hidden"
+          className="xl:hidden border-t border-sky-500/20 bg-[#050c19]/95 px-3 sm:px-4 py-3 space-y-3 overflow-hidden"
         >
           <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5">
             <Link
@@ -151,11 +151,11 @@ export function MobileNavigation({
               data-testid="mobile-nav-command-center"
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname === "/"
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
-              <MapIcon className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+              <MapIcon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span>Command Center</span>
             </Link>
             <Link
@@ -164,8 +164,8 @@ export function MobileNavigation({
               data-testid="mobile-nav-unras"
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname?.startsWith("/unras")
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
               <Activity className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -177,13 +177,13 @@ export function MobileNavigation({
               data-testid="mobile-nav-favorites"
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname?.startsWith("/favorites")
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
               <Heart
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  favoritesCount > 0 ? "fill-[#60A5FA] text-[#60A5FA]" : "text-[#60A5FA]"
+                  favoritesCount > 0 ? "fill-sky-400 text-sky-400" : "text-sky-400"
                 }`}
               />
               <span>Favorite CCTV ({favoritesCount})</span>
@@ -193,11 +193,11 @@ export function MobileNavigation({
               onClick={onClose}
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname?.startsWith("/kamera")
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
-              <Building2 className="w-3.5 h-3.5 text-[#E2E8F0] shrink-0" />
+              <Building2 className="w-3.5 h-3.5 text-slate-200 shrink-0" />
               <span>38 Provinsi</span>
             </Link>
             <Link
@@ -206,8 +206,8 @@ export function MobileNavigation({
               data-testid="mobile-nav-analytics"
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname?.startsWith("/analytics")
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -218,8 +218,8 @@ export function MobileNavigation({
               onClick={onClose}
               className={`xs:col-span-2 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
                 pathname?.startsWith("/about")
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
-                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+                  ? "bg-sky-500/15 border-sky-400/45 text-cyan-200"
+                  : "bg-slate-900/80 border-sky-500/15 text-slate-200 hover:bg-sky-500/[0.07]"
               }`}
             >
               <Info className="w-3.5 h-3.5 text-[#98A4B8] shrink-0" />

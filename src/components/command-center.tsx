@@ -1369,7 +1369,7 @@ export default function CommandCenter({
                   index={idx}
                   enableHoverLift={false}
                   enableShimmer={false}
-                  className="rounded-2xl ee-surface hover:border-[var(--border-strong)] overflow-hidden flex flex-col"
+                  className="rounded-2xl ee-tech-panel hover:border-sky-400/50 overflow-hidden flex flex-col transition-colors"
                 >
                   <div className="h-[190px] sm:h-[200px]">
                     <CameraVideoPlayer camera={cam} autoPlay={false} compact />

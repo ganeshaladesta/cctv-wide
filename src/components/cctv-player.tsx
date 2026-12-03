@@ -647,7 +647,7 @@ export function CCTVPlayer({
       </div>
 
       {/* Bottom Controls & Attribution Bar */}
-      <div className="z-20 px-2.5 py-1.5 bg-[#0C1018]/95 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px] text-[#98A4B8]">
+      <div className="z-20 px-2.5 py-1.5 bg-[#091326]/95 border-t border-sky-500/15 flex items-center justify-between gap-2 text-[11px] text-slate-300">
         <div className="flex items-center gap-1.5 min-w-0 truncate">
           <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
           <span className="truncate" title={camera.source_name}>

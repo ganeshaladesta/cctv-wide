@@ -258,7 +258,7 @@ export function FavoritesPage({
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={SPRINGS.modal}
             style={{ zIndex: 1000 }}
-            className="relative z-[1000] w-full max-w-3xl bg-[#090C12] border border-[var(--border-default)] rounded-2xl overflow-hidden shadow-[var(--shadow-elevated)]"
+            className="relative z-[1000] w-full max-w-3xl bg-[#091326] border border-sky-500/25 rounded-2xl overflow-hidden shadow-[var(--shadow-elevated)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="h-[240px] sm:h-[400px]">
@@ -276,7 +276,7 @@ export function FavoritesPage({
   return (
     <div
       data-testid="favorites-page-container"
-      className="space-y-4 ee-surface rounded-2xl p-4 sm:p-5"
+      className="space-y-4 ee-tech-panel rounded-2xl p-4 sm:p-5"
     >
       {/* Header & Summary */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
@@ -295,7 +295,7 @@ export function FavoritesPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-[#090C12] border border-[var(--border-default)] text-xs font-mono tabular-nums text-[#98A4B8]">
+          <span className="px-3 py-1.5 rounded-xl bg-slate-950/60 border border-sky-500/20 text-xs font-mono tabular-nums text-slate-300">
             Menampilkan:{" "}
             <strong className="text-[#F3F6FB]">{filteredCameras.length}</strong> /{" "}
             {favorites.length} kamera
@@ -465,7 +465,7 @@ export function FavoritesPage({
                     ease: EASE_STANDARD
                   }}
                   data-testid={`favorite-camera-card-${cam.id}`}
-                  className="bg-[#0C1018] border border-[var(--border-default)] hover:border-[var(--border-strong)] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors shadow-[var(--shadow-card)]"
+                  className="ee-tech-panel hover:border-sky-400/50 rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -507,7 +507,7 @@ export function FavoritesPage({
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#98A4B8] pt-1">
-                      <span className="font-mono bg-[#111622] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] text-[#E2E8F0]">
+                      <span className="font-mono bg-slate-950/70 px-2 py-0.5 rounded-md border border-sky-500/20 text-slate-200">
                         {cam.protocol} • {cam.source_name}
                       </span>
                       {addedAt && (
@@ -525,7 +525,7 @@ export function FavoritesPage({
                       <button
                         type="button"
                         onClick={() => handleOpenDetails(cam)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#3B82F6] hover:bg-[#60A5FA] text-white text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors"
                       >
                         <Play className="w-3 h-3" />
                         <span>Buka Stream</span>
@@ -536,8 +536,8 @@ export function FavoritesPage({
                         onClick={() => handleToggleMultiView(cam)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                           inMultiView
-                            ? "bg-emerald-500/20 text-[#10B981] border-emerald-500/40"
-                            : "bg-[#111622] hover:bg-[#161C2B] text-[#E2E8F0] border-[var(--border-default)]"
+                            ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
+                            : "bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-sky-500/25"
                         }`}
                       >
                         <Grid className="w-3 h-3" />
@@ -548,7 +548,7 @@ export function FavoritesPage({
                     <div className="flex items-center gap-1.5">
                       <Link
                         href={`/kamera/${cam.province_id.replace("prov-", "")}/${encodeURIComponent(cam.id)}`}
-                        className="p-1.5 rounded-lg bg-[#111622] hover:bg-[#161C2B] border border-[var(--border-default)] text-[#E2E8F0] hover:text-white transition-colors"
+                        className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-sky-500/25 text-slate-200 hover:text-white transition-colors"
                         title="Halaman Detail Kamera"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -557,7 +557,7 @@ export function FavoritesPage({
                         type="button"
                         onClick={() => removeFavorite(cam.id)}
                         data-testid={`remove-favorite-${cam.id}`}
-                        className="p-1.5 rounded-lg bg-[#111622] hover:bg-red-950/60 border border-[var(--border-default)] hover:border-red-500/40 text-[#98A4B8] hover:text-red-300 transition-colors"
+                        className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-red-950/60 border border-sky-500/25 hover:border-red-500/40 text-slate-400 hover:text-red-300 transition-colors"
                         title="Hapus dari Favorit"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

@@ -17,14 +17,17 @@ export default function DirectoryRootPage() {
       />
 
       <main className="relative z-[1] flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
-        <div className="p-4 sm:p-5 rounded-2xl ee-surface flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] shadow-[0_8px_30px_rgba(2,12,27,0.5)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <Globe2 className="w-5 h-5 sm:w-6 sm:h-6 text-[#60A5FA] shrink-0 mt-0.5 sm:mt-0" />
+            <Globe2 className="w-5 h-5 sm:w-6 sm:h-6 text-sky-400 shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-extrabold text-[#F3F6FB]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+                NATIONAL CAMERA DIRECTORY
+              </p>
+              <h1 className="text-base sm:text-lg font-extrabold text-white mt-0.5">
                 Direktori Hirarkis CCTV Publik Indonesia (38 Provinsi)
               </h1>
-              <p className="text-xs text-[#98A4B8] mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5">
                 Total {stats.total_cameras.toLocaleString("id-ID")} kamera (
                 {stats.online_cameras.toLocaleString("id-ID")} Online) dari{" "}
                 {stats.total_sources} instansi di {stats.total_cities} Kota/Kabupaten.
@@ -39,7 +42,7 @@ export default function DirectoryRootPage() {
               key={prov.id}
               index={idx}
               enableShimmer
-              className="rounded-xl bg-[#111622]/95 hover:bg-[#161C2B] border border-[var(--border-default)] hover:border-[var(--border-accent)] flex flex-col justify-between min-w-0 shadow-[var(--shadow-card)]"
+              className="rounded-xl ee-tech-panel hover:border-sky-400/50 flex flex-col justify-between min-w-0 transition-colors"
             >
               <Link
                 href={`/kamera/${prov.slug}`}
@@ -66,7 +69,7 @@ export default function DirectoryRootPage() {
                   </p>
                 </div>
 
-                <div className="mt-4 pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[#60A5FA] font-medium">
+                <div className="mt-4 pt-2.5 border-t border-sky-500/15 flex items-center justify-between text-xs text-sky-400 font-medium">
                   <span>Lihat Kota & Kamera</span>
                   <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </div>

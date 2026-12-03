@@ -39,7 +39,7 @@ export default async function CameraDetailPage(props: {
             />
             <Link
               href={`/?view=multiview&multi=${encodeURIComponent(camera.id)}`}
-              className="px-3 py-1.5 rounded-xl bg-[#3B82F6] hover:bg-[#60A5FA] text-xs font-semibold text-white transition-colors"
+              className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition-colors"
             >
               Buka di Multi-View
             </Link>
@@ -56,7 +56,7 @@ export default async function CameraDetailPage(props: {
           <ProgramsCard
             index={0}
             enableHoverLift={false}
-            className="p-3.5 sm:p-4 rounded-xl ee-surface flex flex-wrap items-center justify-between gap-3 text-xs"
+            className="p-3.5 sm:p-4 rounded-xl ee-tech-panel flex flex-wrap items-center justify-between gap-3 text-xs"
           >
             <div className="flex items-center gap-2 text-[#98A4B8] min-w-0">
               <Shield className="w-4 h-4 text-[#60A5FA] shrink-0" />
@@ -81,7 +81,7 @@ export default async function CameraDetailPage(props: {
           <ProgramsCard
             index={1}
             enableHoverLift={false}
-            className="p-4 rounded-xl ee-surface space-y-2.5 text-xs"
+            className="p-4 rounded-xl ee-tech-panel space-y-2.5 text-xs"
           >
             <h1 className="text-sm font-extrabold text-[#F3F6FB] border-b border-[var(--border-subtle)] pb-2 truncate">
               {camera.name}
@@ -150,7 +150,7 @@ export default async function CameraDetailPage(props: {
             <ProgramsCard
               index={2}
               enableHoverLift={false}
-              className="p-4 rounded-xl ee-surface space-y-2.5"
+              className="p-4 rounded-xl ee-tech-panel space-y-2.5"
             >
               <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#E2E8F0]">
                 Kamera Terdekat di Sekitar Lokasi
@@ -170,7 +170,7 @@ export default async function CameraDetailPage(props: {
                         <MapPin className="w-3 h-3 shrink-0" /> {nc.city_name}
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-[#0C1018] border border-[var(--border-subtle)] text-[#60A5FA] shrink-0">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/70 border border-sky-500/20 text-sky-400 shrink-0">
                       {nc.protocol}
                     </span>
                   </Link>

@@ -37,12 +37,12 @@ export default async function ProvinceDirectoryPage(props: {
       />
 
       <main className="relative z-[1] flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-5 sm:py-6 space-y-5 sm:space-y-6">
-        <div className="p-4 sm:p-5 rounded-2xl ee-surface">
-          <h1 className="text-base sm:text-lg font-extrabold text-[#F3F6FB]">
+        <div className="p-4 sm:p-5 rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] shadow-[0_8px_30px_rgba(2,12,27,0.5)]">
+          <h1 className="text-base sm:text-lg font-extrabold text-white">
             CCTV Publik Provinsi {prov.name} (
             {prov.total_cameras.toLocaleString("id-ID")} Kamera)
           </h1>
-          <p className="text-xs text-[#98A4B8] mt-1">
+          <p className="text-xs text-slate-300 mt-1">
             {prov.online_cameras.toLocaleString("id-ID")} kamera aktif di{" "}
             {cities.length} Kota/Kabupaten ({prov.source_count} instansi sumber).
           </p>
@@ -50,16 +50,16 @@ export default async function ProvinceDirectoryPage(props: {
 
         {/* City / Regency Pills */}
         <div>
-          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-[#98A4B8] mb-2.5">
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-sky-300 mb-2.5">
             Kota & Kabupaten di {prov.name} ({cities.length})
           </h2>
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <Link
               href={`/kamera/${prov.slug}`}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 !city
-                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/50 text-white font-semibold"
-                  : "bg-[#111622]/90 border-[var(--border-default)] text-[#98A4B8] hover:text-white hover:border-[var(--border-strong)]"
+                  ? "bg-sky-600/25 border-sky-400/50 text-white font-semibold"
+                  : "bg-slate-900/80 border-sky-500/20 text-slate-300 hover:text-white hover:border-sky-400/45"
               }`}
             >
               Semua Kota ({prov.total_cameras.toLocaleString("id-ID")})
@@ -68,10 +68,10 @@ export default async function ProvinceDirectoryPage(props: {
               <Link
                 key={c.id}
                 href={`/kamera/${prov.slug}?city=${encodeURIComponent(c.id)}`}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   city === c.id
-                    ? "bg-[#3B82F6]/20 border-[#3B82F6]/50 text-white font-semibold"
-                    : "bg-[#111622]/90 border-[var(--border-default)] text-[#98A4B8] hover:text-white hover:border-[var(--border-strong)]"
+                    ? "bg-sky-600/25 border-sky-400/50 text-white font-semibold"
+                    : "bg-slate-900/80 border-sky-500/20 text-slate-300 hover:text-white hover:border-sky-400/45"
                 }`}
               >
                 {c.name} ({c.total_cameras})
@@ -90,7 +90,7 @@ export default async function ProvinceDirectoryPage(props: {
               <ProgramsCard
                 key={cam.id}
                 index={idx}
-                className="p-3.5 sm:p-4 rounded-xl bg-[#111622]/95 hover:bg-[#161C2B] border border-[var(--border-default)] hover:border-[var(--border-accent)] flex flex-col justify-between min-w-0 shadow-[var(--shadow-card)]"
+                className="p-3.5 sm:p-4 rounded-xl ee-tech-panel hover:border-sky-400/50 flex flex-col justify-between min-w-0 transition-colors"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -104,7 +104,7 @@ export default async function ProvinceDirectoryPage(props: {
                       {cam.status}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-mono text-[#E2E8F0] bg-[#0C1018] border border-[var(--border-subtle)] px-2 py-0.5 rounded-md">
+                      <span className="text-[10px] font-mono text-slate-200 bg-slate-950/70 border border-sky-500/20 px-2 py-0.5 rounded-md">
                         {cam.protocol}
                       </span>
                       <FavoritesButton
