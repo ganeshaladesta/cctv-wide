@@ -21,7 +21,11 @@ import {
   Video,
   Flame,
   Eye,
-  EyeOff
+  EyeOff,
+  SlidersHorizontal,
+  ZoomIn,
+  ZoomOut,
+  X
 } from "lucide-react";
 import { Camera, CompactMarker, Province } from "@/lib/types";
 import { ProtestEvent } from "@/lib/types/protests";
@@ -788,6 +792,19 @@ export default function InteractiveMap({
   const [isGeoIntHudOpen, setIsGeoIntHudOpen] = useState<boolean>(initialTacticalConfig.isHudOpen);
   const [mapZoom, setMapZoom] = useState(DEFAULT_TACTICAL_MAP_ZOOM);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isControlPanelOpen, setIsControlPanelOpen] = useState(false);
+  const [openControlGroups, setOpenControlGroups] = useState({
+    layerStyle: true,
+    monitoring: true,
+    navigation: false,
+    cameraInfo: false
+  });
+  const toggleControlGroup = useCallback(
+    (key: "layerStyle" | "monitoring" | "navigation" | "cameraInfo") => {
+      setOpenControlGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+    },
+    []
+  );
 
   const hasManualAssetSelectionRef = useRef<boolean>(initialTacticalConfig.hasManualSelection);
   const initialTacticalCenterAppliedRef = useRef<boolean>(false);
@@ -1608,388 +1625,436 @@ export default function InteractiveMap({
         className="w-full h-full min-h-[260px]"
       />
 
-      {/* Responsive Top Overlay Controls (Layer 3: z-index: 25 inside isolated map container, below UNRAS detail card at z-index: 50) */}
+      {/* Responsive Collapsible Map Control Panel (Layer 3: z-index: 25 inside isolated map container, below UNRAS detail card at z-index: 50) */}
       <div
         data-testid="map-controls-bar"
         style={{ zIndex: 25 }}
-        className="absolute top-2.5 inset-x-2.5 z-[25] flex flex-wrap items-start justify-between gap-2 pointer-events-none"
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-2.5 inset-x-2.5 z-[25] flex items-start justify-between gap-2 pointer-events-none"
       >
-        {/* Left: Tactical Map Layers & Radius Controls */}
-        <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto max-w-full min-w-0">
-          <div
-            data-testid="map-camera-counter"
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 shadow-lg"
-          >
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                !showCctvMarkers
-                  ? "bg-slate-400"
-                  : loadingMarkers
-                  ? "bg-amber-400 animate-ping"
-                  : "bg-emerald-400 animate-pulse"
-              }`}
-            />
-            <span
-              className={`font-semibold font-mono tabular-nums ${
-                showCctvMarkers ? "text-slate-50" : "text-slate-400 line-through decoration-slate-500"
-              }`}
-            >
-              {validMarkers.length.toLocaleString("id-ID")}
-            </span>
-            <span className="text-slate-300">
-              {showCctvMarkers ? "kamera" : "kamera (sembunyi)"}
-            </span>
-            <span className="hidden sm:inline text-[11px] text-emerald-400 font-mono tabular-nums border-l border-slate-700 pl-2">
-              {onlineValidCount.toLocaleString("id-ID")} Online
-            </span>
-          </div>
-
-          {/* Dedicated Independent Layer Visibility Controls */}
-          <div className="relative" ref={layerMenuRef}>
+        {/* Top-Left: Compact Collapsible Control Trigger + Camera Counter */}
+        <div className="flex flex-col items-start gap-2 pointer-events-auto max-w-[calc(100%-3rem)] min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              data-testid="layer-visibility-dropdown-btn"
-              onClick={() => setIsLayerMenuOpen((o) => !o)}
-              title="Filter Visibilitas Layer Peta (CCTV, Kantor BI, UNRAS)"
-              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
-                (showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0) === 3
-                  ? "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-50 hover:border-blue-400/70"
-                  : (showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0) > 0
-                  ? "bg-[#1E3A8A]/[0.97] border-blue-400/70 text-blue-100"
-                  : "bg-[#450A0A]/[0.97] border-red-400/70 text-red-100"
+              data-testid="map-controls-toggle"
+              aria-expanded={isControlPanelOpen}
+              aria-controls="map-control-panel-body"
+              onClick={() => setIsControlPanelOpen((o) => !o)}
+              title={isControlPanelOpen ? "Tutup Panel Kontrol Peta" : "Buka Panel Kontrol Peta"}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs 2xl:text-[13px] font-semibold border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
+                isControlPanelOpen
+                  ? "bg-[#1E3A8A]/[0.97] border-blue-400/70 text-white"
+                  : "bg-[#0F172A]/[0.95] border-slate-700/90 text-slate-100 hover:border-sky-400/70"
               }`}
             >
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
-              <span>Visibilitas Layer</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800 text-white tabular-nums border border-slate-600">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>Map Controls</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-slate-800/90 text-sky-200 border border-slate-600/80 tabular-nums">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 {(showCctvMarkers ? 1 : 0) + (showBIOfficeLayer ? 1 : 0) + (showProtestLayer ? 1 : 0)}/3
               </span>
               <ChevronDown
-                className={`w-3 h-3 text-slate-300 transition-transform duration-200 ${
-                  isLayerMenuOpen ? "rotate-180" : ""
+                className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 ${
+                  isControlPanelOpen ? "rotate-180" : ""
                 }`}
               />
             </button>
 
-            {isLayerMenuOpen && (
-              <div
-                data-testid="layer-visibility-menu"
-                className="absolute top-full left-0 mt-1.5 w-64 bg-[#0F172A]/[0.98] border border-slate-700/90 rounded-xl shadow-2xl p-2.5 z-[35] space-y-2 text-xs"
-                onClick={(e) => e.stopPropagation()}
+            <div
+              data-testid="map-camera-counter"
+              className="px-2.5 py-1.5 rounded-xl bg-[#0F172A]/[0.95] border border-slate-700/90 text-[11px] 2xl:text-xs flex items-center gap-1.5 shadow-lg"
+            >
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  !showCctvMarkers
+                    ? "bg-slate-400"
+                    : loadingMarkers
+                    ? "bg-amber-400 animate-ping"
+                    : "bg-emerald-400 animate-pulse"
+                }`}
+              />
+              <span
+                className={`font-semibold font-mono tabular-nums ${
+                  showCctvMarkers ? "text-slate-50" : "text-slate-400 line-through decoration-slate-500"
+                }`}
               >
-                <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)]">
-                  <span className="font-semibold text-white text-[11px] uppercase tracking-wider">
-                    Visibilitas Layer
+                {validMarkers.length.toLocaleString("id-ID")}
+              </span>
+              <span className="text-slate-300 hidden xs:inline">
+                {showCctvMarkers ? "kamera" : "sembunyi"}
+              </span>
+              <span className="hidden sm:inline text-[11px] text-emerald-400 font-mono tabular-nums border-l border-slate-700 pl-1.5">
+                {onlineValidCount.toLocaleString("id-ID")} Online
+              </span>
+            </div>
+          </div>
+
+          {/* Expanded Grouped Control Panel (Floating on Desktop/TV, Compact Bottom Sheet on Mobile) */}
+          {isControlPanelOpen && (
+            <div
+              id="map-control-panel-body"
+              data-testid="map-control-panel"
+              role="region"
+              aria-label="Panel Kontrol Peta"
+              className="w-[310px] sm:w-[340px] 2xl:w-[380px] max-h-[calc(100vh-12rem)] sm:max-h-[340px] 2xl:max-h-[410px] overflow-y-auto rounded-2xl bg-[#08101e]/[0.96] backdrop-blur-xl border border-sky-500/25 shadow-2xl p-2.5 space-y-2 text-xs max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto max-sm:max-h-[58dvh] max-sm:z-[40]"
+            >
+              {/* Mobile Sheet Header */}
+              <div className="flex sm:hidden items-center justify-between pb-1.5 border-b border-slate-700/70">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+                  Map Controls
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsControlPanelOpen(false)}
+                  aria-label="Tutup Panel Kontrol Peta"
+                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* GROUP A: LAYER & MAP STYLE */}
+              <div data-testid="control-group-layer-style" className="rounded-xl border border-slate-700/70 bg-[#0d172a]/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleControlGroup("layerStyle")}
+                  aria-expanded={openControlGroups.layerStyle}
+                  className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] 2xl:text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+                    Layer &amp; Gaya Peta
                   </span>
-                  <div className="flex items-center gap-1">
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openControlGroups.layerStyle ? "rotate-180" : ""}`} />
+                </button>
+                {openControlGroups.layerStyle && (
+                  <div className="px-2.5 pb-2.5 pt-1 space-y-2 border-t border-slate-800/80">
+                    <div
+                      data-testid="osm-basemap-switcher"
+                      className="grid grid-cols-2 gap-1 bg-[#070d18] border border-slate-700/80 rounded-lg p-1"
+                    >
+                      <button
+                        type="button"
+                        data-testid="osm-dark-btn"
+                        onClick={() => setDarkFilter(true)}
+                        className={`px-2 py-1 rounded-md text-[11px] 2xl:text-xs font-medium transition-colors cursor-pointer ${
+                          darkFilter ? "bg-[#3B82F6] text-white" : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        OSM Gelap
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="osm-standard-btn"
+                        onClick={() => setDarkFilter(false)}
+                        className={`px-2 py-1 rounded-md text-[11px] 2xl:text-xs font-medium transition-colors cursor-pointer ${
+                          !darkFilter ? "bg-[#3B82F6] text-white" : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        OSM Standar
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between px-0.5 text-[10px]">
+                      <span className="font-mono uppercase text-slate-400">Visibilitas Layer</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="layer-show-all-btn"
+                          onClick={handleShowAllLayers}
+                          className="text-blue-400 hover:text-blue-300 cursor-pointer"
+                        >
+                          Semua
+                        </button>
+                        <span className="text-slate-600">•</span>
+                        <button
+                          type="button"
+                          data-testid="layer-hide-all-btn"
+                          onClick={handleHideAllLayers}
+                          className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                        >
+                          Sembunyikan
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <button
+                        type="button"
+                        data-testid="toggle-cctv-layer"
+                        onClick={() => toggleLayer("cctv")}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                          showCctvMarkers ? "bg-[#3B82F6]/15 text-white" : "text-slate-400 hover:bg-white/5"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2 h-2 rounded-full bg-[#3B82F6] shrink-0" />
+                          <span className="font-medium text-[11px] 2xl:text-xs truncate">Titik Kamera CCTV</span>
+                        </div>
+                        {showCctvMarkers ? <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="toggle-bioffice-layer"
+                        onClick={() => toggleLayer("biOffice")}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                          showBIOfficeLayer ? "bg-emerald-500/15 text-white" : "text-slate-400 hover:bg-white/5"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                          <span className="font-medium text-[11px] 2xl:text-xs truncate">
+                            Kantor BI KP/KPw ({allBIOffices.filter((o) => o.validation_status === "verified").length})
+                          </span>
+                        </div>
+                        {showBIOfficeLayer ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="toggle-unras-layer"
+                        onClick={() => toggleLayer("unras")}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                          showProtestLayer ? "bg-red-500/15 text-white" : "text-slate-400 hover:bg-white/5"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                          <span className="font-medium text-[11px] 2xl:text-xs truncate">
+                            Titik UNRAS ({protestEvents ? protestEvents.filter((p) => p.validated_lat !== null && p.validated_lng !== null && isValidLatLng(p.validated_lat, p.validated_lng)).length : 0})
+                          </span>
+                        </div>
+                        {showProtestLayer ? <Check className="w-3.5 h-3.5 text-red-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-slate-500 shrink-0" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* GROUP B: MONITORING & SITUATIONAL SETTINGS */}
+              <div data-testid="control-group-monitoring" className="rounded-xl border border-slate-700/70 bg-[#0d172a]/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleControlGroup("monitoring")}
+                  aria-expanded={openControlGroups.monitoring}
+                  className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] 2xl:text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+                    Pemantauan &amp; Situasional
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openControlGroups.monitoring ? "rotate-180" : ""}`} />
+                </button>
+                {openControlGroups.monitoring && (
+                  <div className="px-2.5 pb-2.5 pt-1 space-y-1.5 border-t border-slate-800/80">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setClustering((c) => !c)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-medium border transition-colors cursor-pointer ${
+                          clustering
+                            ? "bg-[#1E3A8A]/90 border-blue-400/70 text-white"
+                            : "bg-[#070d18] border-slate-700 text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        Cluster: {clustering ? "ON" : "OFF"}
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="btn-tactical-hud"
+                        title="Menampilkan overlay informasi dan elemen situasional taktis pada peta."
+                        onClick={() => {
+                          if (!selectedGeoIntAsset) {
+                            const defaultKpbi = kpbiHeadquarters || findKpbiHeadquartersOffice(allBIOffices);
+                            if (defaultKpbi) {
+                              handleSelectGeoIntAsset({ type: "office", office: defaultKpbi }, false);
+                            }
+                          }
+                          setIsGeoIntHudOpen((o) => {
+                            const next = !o;
+                            persistTacticalMapConfig({ isHudOpen: next });
+                            return next;
+                          });
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-semibold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          isGeoIntHudOpen
+                            ? "bg-blue-600 border-blue-400 text-white"
+                            : "bg-[#070d18] border-slate-700 text-blue-300 hover:text-white"
+                        }`}
+                      >
+                        <Radar className={`w-3.5 h-3.5 ${isGeoIntHudOpen ? "animate-spin" : ""}`} />
+                        <span>Tactical HUD</span>
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      data-testid="layer-show-all-btn"
-                      onClick={handleShowAllLayers}
-                      className="text-[10px] text-blue-400 hover:text-blue-300 px-1.5 py-0.5 rounded hover:bg-white/5 transition-colors cursor-pointer"
+                      data-testid="btn-radius-unras"
+                      onClick={() => {
+                        const nextMap: Record<number, number> = { 50: 100, 100: 150, 150: 200, 200: 250, 250: 50 };
+                        handleSetUnrasRadius(nextMap[unrasRadiusDistance] ?? DEFAULT_UNRAS_RADIUS_METERS);
+                      }}
+                      title="Mengatur jarak analisis dari titik kejadian unjuk rasa."
+                      className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-medium border transition-all flex items-center justify-between cursor-pointer bg-[#450A0A]/80 border-red-400/60 text-red-100 hover:bg-[#7F1D1D]/80 ${
+                        !showProtestLayer ? "opacity-75" : ""
+                      }`}
                     >
-                      Tampilkan Semua
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
+                        <span>Radius UNRAS</span>
+                      </span>
+                      <span className="font-mono font-bold text-white tabular-nums">{unrasRadiusDistance} m</span>
                     </button>
-                    <span className="text-[10px] text-slate-600">•</span>
+
+                    <div
+                      data-testid="bi-radius-control-group"
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-medium border transition-all flex items-center justify-between gap-2 ${
+                        isOfficeRadiusEnabled
+                          ? "bg-[#064E3B]/80 border-emerald-400/60 text-emerald-100"
+                          : "bg-[#070d18] border-slate-700 text-slate-300"
+                      } ${!showBIOfficeLayer ? "opacity-75" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        data-testid="btn-radius-bi"
+                        onClick={handleToggleOfficeRadius}
+                        title="Mengatur jarak pemantauan dari lokasi kantor BI."
+                        className="flex items-center gap-1.5 cursor-pointer hover:text-white min-w-0"
+                      >
+                        <Building2 className={`w-3.5 h-3.5 shrink-0 ${isOfficeRadiusEnabled ? "text-emerald-400" : "text-slate-400"}`} />
+                        <span className="truncate">Radius BI</span>
+                        <span className={`font-mono font-bold px-1 py-0.5 rounded text-[10px] ${
+                          isOfficeRadiusEnabled ? "bg-emerald-500/25 text-emerald-300" : "bg-white/5 text-slate-400"
+                        }`}>
+                          {isOfficeRadiusEnabled ? "ON" : "OFF"}
+                        </span>
+                      </button>
+                      <select
+                        data-testid="select-radius-bi"
+                        aria-label="Pilih Radius Pemantauan BI dalam meter"
+                        value={officeRadiusDistance}
+                        onChange={(e) => handleSetOfficeRadius(Number(e.target.value))}
+                        className="bg-[#0B101D] text-white font-mono font-bold text-[11px] rounded-md px-1.5 py-0.5 border border-white/10 focus:outline-none focus:border-emerald-400 cursor-pointer tabular-nums"
+                      >
+                        {VALID_OFFICE_RADII_METERS.map((r) => (
+                          <option key={r} value={r} className="bg-[#0B101D] text-white">
+                            {r} m
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* GROUP C: MAP NAVIGATION */}
+              <div data-testid="control-group-navigation" className="rounded-xl border border-slate-700/70 bg-[#0d172a]/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleControlGroup("navigation")}
+                  aria-expanded={openControlGroups.navigation}
+                  className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] 2xl:text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+                    Navigasi Peta (Z{mapZoom})
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openControlGroups.navigation ? "rotate-180" : ""}`} />
+                </button>
+                {openControlGroups.navigation && (
+                  <div className="px-2.5 pb-2.5 pt-1 grid grid-cols-2 gap-1.5 border-t border-slate-800/80">
                     <button
                       type="button"
-                      data-testid="layer-hide-all-btn"
-                      onClick={handleHideAllLayers}
-                      className="text-[10px] text-slate-400 hover:text-slate-300 px-1.5 py-0.5 rounded hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={handleLocateMe}
+                      title="Lokasi Saya"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#070d18] border border-slate-700 text-slate-200 hover:text-white hover:border-sky-400/60 text-[11px] 2xl:text-xs flex items-center gap-1.5 cursor-pointer"
                     >
-                      Sembunyikan Semua
+                      <Navigation className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span>Lokasi Saya</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetView}
+                      title="Reset Peta Indonesia"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#070d18] border border-slate-700 text-slate-200 hover:text-white hover:border-sky-400/60 text-[11px] 2xl:text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span>Reset Peta</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mapRef.current?.zoomIn()}
+                      title="Perbesar Peta"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#070d18] border border-slate-700 text-slate-200 hover:text-white hover:border-sky-400/60 text-[11px] 2xl:text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                      <span>Perbesar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mapRef.current?.zoomOut()}
+                      title="Perkecil Peta"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#070d18] border border-slate-700 text-slate-200 hover:text-white hover:border-sky-400/60 text-[11px] 2xl:text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                      <span>Perkecil</span>
                     </button>
                   </div>
-                </div>
-
-                <div className="space-y-1">
-                  {/* CCTV Marker Toggle */}
-                  <button
-                    type="button"
-                    data-testid="toggle-cctv-layer"
-                    onClick={() => toggleLayer("cctv")}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                      showCctvMarkers
-                        ? "bg-[#3B82F6]/15 text-white"
-                        : "text-slate-400 hover:bg-white/5"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shadow-[0_0_6px_rgba(59,130,246,0.8)]" />
-                      <div className="flex flex-col">
-                        <span className="font-medium text-white text-[11px]">
-                          Titik Kamera CCTV
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {validMarkers.length.toLocaleString("id-ID")} kamera ({onlineValidCount} online)
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {showCctvMarkers ? (
-                        <span className="w-4 h-4 rounded bg-[#3B82F6]/30 text-blue-400 flex items-center justify-center text-[10px] font-bold">
-                          ✓
-                        </span>
-                      ) : (
-                        <EyeOff className="w-3.5 h-3.5 text-slate-500" />
-                      )}
-                    </div>
-                  </button>
-
-                  {/* BI Office Marker Toggle */}
-                  <button
-                    type="button"
-                    data-testid="toggle-bioffice-layer"
-                    onClick={() => toggleLayer("biOffice")}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                      showBIOfficeLayer
-                        ? "bg-emerald-500/15 text-white"
-                        : "text-slate-400 hover:bg-white/5"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-                      <div className="flex flex-col">
-                        <span className="font-medium text-white text-[11px]">
-                          Kantor BI KP/KPw
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {allBIOffices.filter((o) => o.validation_status === "verified").length} kantor terverifikasi
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {showBIOfficeLayer ? (
-                        <span className="w-4 h-4 rounded bg-emerald-500/30 text-emerald-400 flex items-center justify-center text-[10px] font-bold">
-                          ✓
-                        </span>
-                      ) : (
-                        <EyeOff className="w-3.5 h-3.5 text-slate-500" />
-                      )}
-                    </div>
-                  </button>
-
-                  {/* UNRAS Marker Toggle */}
-                  <button
-                    type="button"
-                    data-testid="toggle-unras-layer"
-                    onClick={() => toggleLayer("unras")}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                      showProtestLayer
-                        ? "bg-red-500/15 text-white"
-                        : "text-slate-400 hover:bg-white/5"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
-                      <div className="flex flex-col">
-                        <span className="font-medium text-white text-[11px]">
-                          Titik UNRAS
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {protestEvents
-                            ? protestEvents.filter(
-                                (p) =>
-                                  p.validated_lat !== null &&
-                                  p.validated_lng !== null &&
-                                  isValidLatLng(p.validated_lat, p.validated_lng)
-                              ).length
-                            : 0}{" "}
-                          titik terpeta
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {showProtestLayer ? (
-                        <span className="w-4 h-4 rounded bg-red-500/30 text-red-400 flex items-center justify-center text-[10px] font-bold">
-                          ✓
-                        </span>
-                      ) : (
-                        <EyeOff className="w-3.5 h-3.5 text-slate-500" />
-                      )}
-                    </div>
-                  </button>
-                </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setClustering((c) => !c)}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border transition-colors shadow-lg cursor-pointer ${
-              clustering
-                ? "bg-[#1E3A8A]/[0.97] border-blue-400/70 text-white"
-                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-300 hover:text-white"
-            }`}
-          >
-            Cluster: {clustering ? "ON" : "OFF"}
-          </button>
-
-          {/* Group B: Spatial Analysis Radius Controls */}
-          {/* Radius UNRAS (Meter Radius Options: 50, 100, 150, 200, 250 m; Default: 50 m) */}
-          <button
-            type="button"
-            data-testid="btn-radius-unras"
-            onClick={() => {
-              const nextMap: Record<number, number> = {
-                50: 100,
-                100: 150,
-                150: 200,
-                200: 250,
-                250: 50
-              };
-              handleSetUnrasRadius(nextMap[unrasRadiusDistance] ?? DEFAULT_UNRAS_RADIUS_METERS);
-            }}
-            title="Mengatur jarak analisis dari titik kejadian unjuk rasa."
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer bg-[#450A0A]/[0.97] border-red-400/70 text-red-100 hover:text-white hover:bg-[#7F1D1D]/[0.97] ${
-              !showProtestLayer ? "opacity-80" : ""
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
-            <span className="whitespace-nowrap">Radius UNRAS:</span>
-            <span className="font-mono font-bold text-white tabular-nums">
-              {unrasRadiusDistance} m
-            </span>
-          </button>
-
-          {/* Radius Pemantauan BI (Independent Toggle + Meter Radius Options: 50, 100, 150, 200, 250 m) */}
-          <div
-            data-testid="bi-radius-control-group"
-            className={`px-2 sm:px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-medium border transition-all shadow-lg flex items-center gap-1.5 ${
-              isOfficeRadiusEnabled
-                ? "bg-[#064E3B]/[0.97] border-emerald-400/70 text-emerald-100"
-                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-slate-300"
-            } ${!showBIOfficeLayer ? "opacity-80" : ""}`}
-          >
-            <button
-              type="button"
-              data-testid="btn-radius-bi"
-              onClick={handleToggleOfficeRadius}
-              title="Mengatur jarak pemantauan dari lokasi kantor BI."
-              className="flex items-center gap-1.5 cursor-pointer hover:text-white transition-colors"
-            >
-              <Building2
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  isOfficeRadiusEnabled ? "text-emerald-400" : "text-slate-400"
-                }`}
-              />
-              <span className="whitespace-nowrap">Radius Pemantauan BI:</span>
-              <span
-                className={`font-mono font-bold px-1.5 py-0.5 rounded text-[10px] ${
-                  isOfficeRadiusEnabled
-                    ? "bg-emerald-500/25 text-emerald-300 border border-emerald-500/40"
-                    : "bg-white/5 text-slate-400 border border-white/10"
-                }`}
-              >
-                {isOfficeRadiusEnabled ? "ON" : "OFF"}
-              </span>
-            </button>
-
-            <select
-              data-testid="select-radius-bi"
-              aria-label="Pilih Radius Pemantauan BI dalam meter"
-              value={officeRadiusDistance}
-              onChange={(e) => handleSetOfficeRadius(Number(e.target.value))}
-              className="bg-[#0B101D] text-white font-mono font-bold text-[11px] rounded-lg px-1.5 py-0.5 border border-white/10 focus:outline-none focus:border-emerald-400 cursor-pointer tabular-nums"
-            >
-              {VALID_OFFICE_RADII_METERS.map((r) => (
-                <option key={r} value={r} className="bg-[#0B101D] text-white">
-                  {r} meter
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Group C: Tactical Visualization */}
-          <button
-            type="button"
-            data-testid="btn-tactical-hud"
-            title="Menampilkan overlay informasi dan elemen situasional taktis pada peta."
-            onClick={() => {
-              if (!selectedGeoIntAsset) {
-                // Default exclusively to Kantor Pusat Bank Indonesia (Jakarta); never auto-select UNRAS
-                const defaultKpbi = kpbiHeadquarters || findKpbiHeadquartersOffice(allBIOffices);
-                if (defaultKpbi) {
-                  handleSelectGeoIntAsset({ type: "office", office: defaultKpbi }, false);
-                }
-              }
-              setIsGeoIntHudOpen((o) => {
-                const next = !o;
-                persistTacticalMapConfig({ isHudOpen: next });
-                return next;
-              });
-            }}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all shadow-lg flex items-center gap-1.5 cursor-pointer ${
-              isGeoIntHudOpen
-                ? "bg-blue-600 border-blue-400 text-white shadow-blue-500/25"
-                : "bg-[#0F172A]/[0.97] border-slate-700/90 text-blue-300 hover:text-white hover:border-blue-400/70"
-            }`}
-          >
-            <Radar className={`w-3.5 h-3.5 ${isGeoIntHudOpen ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Tactical</span> HUD
-          </button>
+              {/* GROUP D: CAMERA INFORMATION */}
+              <div data-testid="control-group-camera-info" className="rounded-xl border border-slate-700/70 bg-[#0d172a]/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleControlGroup("cameraInfo")}
+                  aria-expanded={openControlGroups.cameraInfo}
+                  className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                >
+                  <span className="text-[10px] 2xl:text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
+                    Informasi Kamera
+                  </span>
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openControlGroups.cameraInfo ? "rotate-180" : ""}`} />
+                </button>
+                {openControlGroups.cameraInfo && (
+                  <div className="px-2.5 pb-2.5 pt-1 space-y-2 border-t border-slate-800/80 text-[11px]">
+                    <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
+                      <div className="rounded-lg bg-[#070d18] border border-slate-800 p-1.5">
+                        <p className="text-[9px] text-slate-400 uppercase">Online</p>
+                        <p className="font-bold text-emerald-400 tabular-nums">{onlineValidCount.toLocaleString("id-ID")}</p>
+                      </div>
+                      <div className="rounded-lg bg-[#070d18] border border-slate-800 p-1.5">
+                        <p className="text-[9px] text-slate-400 uppercase">Offline</p>
+                        <p className="font-bold text-red-400 tabular-nums">{Math.max(0, validMarkers.length - onlineValidCount).toLocaleString("id-ID")}</p>
+                      </div>
+                      <div className="rounded-lg bg-[#070d18] border border-slate-800 p-1.5">
+                        <p className="text-[9px] text-slate-400 uppercase">Sembunyi</p>
+                        <p className="font-bold text-slate-200 tabular-nums">{(!showCctvMarkers ? validMarkers.length : 0).toLocaleString("id-ID")}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleLayer("cctv")}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#070d18] border border-slate-700 text-slate-200 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {showCctvMarkers ? <EyeOff className="w-3.5 h-3.5 text-slate-400" /> : <Eye className="w-3.5 h-3.5 text-sky-400" />}
+                      <span>{showCctvMarkers ? "Sembunyikan Kamera di Peta" : "Tampilkan Kamera di Peta"}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right: OSM Basemap Switcher & Navigation Controls */}
-        <div
-          data-testid="osm-basemap-switcher"
-          className="flex flex-wrap items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0"
-        >
-          <div className="flex items-center bg-[#0F172A]/[0.97] border border-slate-700/90 rounded-xl p-1 shadow-lg">
-            <Layers className="w-3.5 h-3.5 text-blue-400 ml-1 mr-1 hidden xs:inline" />
-            <button
-              type="button"
-              data-testid="osm-dark-btn"
-              onClick={() => setDarkFilter(true)}
-              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
-                darkFilter
-                  ? "bg-[#3B82F6] text-white"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              OSM Gelap
-            </button>
-            <button
-              type="button"
-              data-testid="osm-standard-btn"
-              onClick={() => setDarkFilter(false)}
-              className={`px-2 py-1 rounded-lg text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
-                !darkFilter
-                  ? "bg-[#3B82F6] text-white"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              OSM Standar
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLocateMe}
-            title="Lokasi Saya"
-            aria-label="Lokasi Saya"
-            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
-          >
-            <Navigation className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleResetView}
-            title="Reset Peta Indonesia"
-            aria-label="Reset Peta Indonesia"
-            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </button>
-
+        {/* Top-Right: Browser Fullscreen Control */}
+        <div className="flex items-center pointer-events-auto shrink-0">
           <button
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? "Keluar Layar Penuh (Esc)" : "Layar Penuh Browser"}
             aria-label={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh Browser"}
-            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.97] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl bg-[#0F172A]/[0.95] border border-slate-700/90 text-slate-100 hover:bg-slate-800 hover:text-white shadow-lg transition-colors cursor-pointer"
           >
             {isFullscreen ? (
               <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
