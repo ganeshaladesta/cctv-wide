@@ -241,7 +241,7 @@ export function SecurityIntelligenceOverview({
       data-testid="security-intelligence-overview"
       className="w-full px-2.5 sm:px-4 lg:px-6 py-2"
     >
-      <div className="max-w-[1600px] w-full mx-auto space-y-3">
+      <div className="max-w-[1600px] w-full mx-auto space-y-2.5">
       {/* Top Overview Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-3">
@@ -269,31 +269,31 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
         {/* KPI 1: TOTAL KEGIATAN UNRAS */}
         <ProgramsCard
           index={0}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-sky-400/35 p-3.5 cursor-pointer hover:border-sky-400/65 transition-all"
+          className="rounded-2xl ee-tech-panel border-sky-400/35 p-3 cursor-pointer hover:border-sky-400/65 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
             <span>TOTAL KEGIATAN UNRAS</span>
             <ShieldAlert className="w-4 h-4 text-sky-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="mt-1.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
-                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
-                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                  <div className="h-[26px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1 h-[15px] w-36 rounded bg-slate-800/60 animate-pulse" />
                 </>
               ) : (
                 <>
-                  <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
+                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-white leading-none">
                     {totalEventsCount}
                   </p>
-                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                  <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
                     {monitoringCount} Pemantauan • {completedCount} Selesai
                   </p>
                 </>
@@ -310,7 +310,7 @@ export function SecurityIntelligenceOverview({
           index={1}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className={`rounded-2xl ee-tech-panel p-3.5 cursor-pointer transition-all ${
+          className={`rounded-2xl ee-tech-panel p-3 cursor-pointer transition-all ${
             ongoingCount > 0
               ? "border-red-500/45 bg-red-950/20 hover:border-red-400/70"
               : "border-sky-500/25 hover:border-sky-400/50"
@@ -320,19 +320,19 @@ export function SecurityIntelligenceOverview({
             <span>UNRAS BERLANGSUNG</span>
             <Radio className={`w-4 h-4 shrink-0 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"}`} />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="mt-1.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
-                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
-                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                  <div className="h-[26px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1 h-[15px] w-36 rounded bg-slate-800/60 animate-pulse" />
                 </>
               ) : (
                 <>
-                  <p className={`text-3xl font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
+                  <p className={`text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums leading-none ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
                     {ongoingCount}
                   </p>
-                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                  <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
                     Sedang berlangsung saat ini
                   </p>
                 </>
@@ -353,25 +353,25 @@ export function SecurityIntelligenceOverview({
           index={2}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-amber-500/30 p-3.5 cursor-pointer hover:border-amber-400/60 transition-all"
+          className="rounded-2xl ee-tech-panel border-amber-500/30 p-3 cursor-pointer hover:border-amber-400/60 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
             <span>UNRAS TERJADWAL</span>
             <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="mt-1.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
-                  <div className="h-[30px] w-14 rounded bg-slate-800/85 animate-pulse" />
-                  <div className="mt-1.5 h-[16px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                  <div className="h-[26px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1 h-[15px] w-36 rounded bg-slate-800/60 animate-pulse" />
                 </>
               ) : (
                 <>
-                  <p className="text-3xl font-extrabold font-mono tabular-nums text-amber-300 leading-none">
+                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-amber-300 leading-none">
                     {scheduledCount}
                   </p>
-                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                  <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
                     Rencana aksi {operationalDate}
                   </p>
                 </>
@@ -388,25 +388,25 @@ export function SecurityIntelligenceOverview({
           index={3}
           enableShimmer
           onClick={() => onSelectTab("protests")}
-          className="rounded-2xl ee-tech-panel border-cyan-500/30 p-3.5 cursor-pointer hover:border-cyan-400/60 transition-all"
+          className="rounded-2xl ee-tech-panel border-cyan-500/30 p-3 cursor-pointer hover:border-cyan-400/60 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
             <span>ESTIMASI MASSA</span>
             <Users className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="mt-1.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
               {isInitialUnrasLoading ? (
                 <>
-                  <div className="h-[30px] w-20 rounded bg-slate-800/85 animate-pulse" />
-                  <div className="mt-1.5 h-[16px] w-44 rounded bg-slate-800/60 animate-pulse" />
+                  <div className="h-[26px] w-20 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1 h-[15px] w-44 rounded bg-slate-800/60 animate-pulse" />
                 </>
               ) : (
                 <>
-                  <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none truncate">
+                  <p className="text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums text-white leading-none truncate">
                     {estimatedCrowdDisplay}
                   </p>
-                  <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
+                  <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
                     Akumulasi estimasi massa kegiatan UNRAS
                   </p>
                 </>
@@ -424,7 +424,7 @@ export function SecurityIntelligenceOverview({
         <button
           type="button"
           onClick={() => onSelectTab("directory")}
-          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Video className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -445,7 +445,7 @@ export function SecurityIntelligenceOverview({
         <button
           type="button"
           onClick={() => onSelectTab("provinces")}
-          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          className="rounded-xl border border-sky-500/15 bg-[#071122]/80 hover:border-sky-400/35 px-3.5 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <Layers className="w-4 h-4 text-sky-400 shrink-0" />
@@ -463,7 +463,7 @@ export function SecurityIntelligenceOverview({
           </span>
         </button>
 
-        <div className="rounded-xl border border-sky-500/15 bg-[#071122]/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-sky-500/15 bg-[#071122]/80 px-3.5 py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
@@ -487,11 +487,11 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start xl:items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-start xl:items-stretch">
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
-        <div className="xl:col-span-8 flex flex-col gap-3 min-w-0">
+        <div className="xl:col-span-8 flex flex-col gap-2.5 min-w-0">
           {/* LIVE SITUATIONAL MAP */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 flex flex-col gap-2.5 xl:flex-1 xl:min-h-0">
+          <div className="rounded-2xl ee-tech-panel p-3 flex flex-col gap-2 xl:flex-1 xl:min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
@@ -521,7 +521,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* LIVE CCTV MONITORING */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 space-y-2.5 shrink-0">
+          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Video className="w-4 h-4 text-sky-400 shrink-0" />
@@ -650,9 +650,9 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 flex flex-col gap-3 min-w-0 xl:min-h-0">
+        <div className="xl:col-span-4 flex flex-col gap-2.5 min-w-0 xl:min-h-0">
           {/* INTELLIGENCE FEED */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 flex flex-col gap-2 xl:flex-1 xl:min-h-0">
+          <div className="rounded-2xl ee-tech-panel p-3 flex flex-col gap-2 xl:flex-1 xl:min-h-0">
             <div className="flex items-center gap-2.5 shrink-0">
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
@@ -667,7 +667,7 @@ export function SecurityIntelligenceOverview({
 
             <div
               data-testid="overview-unras-report-list"
-              className="space-y-2 max-h-[260px] xl:max-h-none xl:h-0 xl:min-h-[150px] xl:flex-1 overflow-y-auto overscroll-contain pr-1"
+              className="space-y-2 max-h-[260px] xl:max-h-none xl:h-0 xl:min-h-[120px] xl:flex-1 overflow-y-auto overscroll-contain pr-1"
             >
               {isInitialUnrasLoading ? (
                 [0, 1, 2].map((idx) => (
@@ -764,7 +764,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* INCIDENT ACTIVITY */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 space-y-2.5 shrink-0">
+          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
@@ -792,12 +792,12 @@ export function SecurityIntelligenceOverview({
             {isInitialUnrasLoading ? (
               <div
                 data-testid="overview-activity-chart-skeleton"
-                className="w-full h-20 rounded-xl bg-slate-900/70 animate-pulse"
+                className="w-full h-16 rounded-xl bg-slate-900/70 animate-pulse"
               />
             ) : (
               <svg
               viewBox="0 0 280 80"
-              className="w-full h-20 select-none"
+              className="w-full h-16 select-none"
               role="img"
               aria-label="Grafik aktivitas kejadian UNRAS berdasarkan jam WIB"
             >
@@ -844,7 +844,7 @@ export function SecurityIntelligenceOverview({
           </div>
 
           {/* SYSTEM HEALTH */}
-          <div className="rounded-2xl ee-tech-panel p-3.5 space-y-2.5 shrink-0">
+          <div className="rounded-2xl ee-tech-panel p-3 space-y-2 shrink-0">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-sky-400 shrink-0" />
               <div>

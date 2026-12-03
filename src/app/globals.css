@@ -256,8 +256,8 @@
 
   @media (min-width: 1280px) {
     .ee-map-frame-overview {
-      height: 268px;
-      min-height: 240px;
+      height: clamp(210px, 25vh, 275px);
+      min-height: 210px;
     }
   }
 }
