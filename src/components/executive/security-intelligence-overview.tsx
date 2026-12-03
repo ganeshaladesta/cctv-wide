@@ -458,7 +458,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[244px] sm:h-[272px] xl:h-[clamp(272px,34dvh,368px)] xl:flex-1 xl:min-h-[clamp(272px,34dvh,368px)]">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 ee-map-frame-overview xl:flex-1">
               {mapElement}
             </div>
           </div>

@@ -1260,7 +1260,7 @@ export default function CommandCenter({
             {/* ROW 3: Main Operational Workspace */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
               {/* Left Interactive Map (8 cols on desktop, isolated at z-index: 0) */}
-              <div className="lg:col-span-8 h-[520px] sm:h-[600px] lg:h-[660px] min-w-0">
+              <div className="lg:col-span-8 ee-map-frame-workspace min-w-0">
                 <InteractiveMap
                   markers={markers}
                   provinces={provinces}

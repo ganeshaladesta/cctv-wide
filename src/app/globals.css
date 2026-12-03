@@ -242,6 +242,40 @@
     border-color: var(--border-accent);
     box-shadow: 0 0 0 2px var(--accent-blue-soft);
   }
+
+  /* Centralized Responsive Map Frame Sizing (Overview & Peta Interaktif) */
+  .ee-map-frame-overview {
+    height: 230px;
+  }
+
+  @media (min-width: 640px) {
+    .ee-map-frame-overview {
+      height: 260px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .ee-map-frame-overview {
+      height: clamp(260px, 32dvh, 346px);
+      min-height: clamp(260px, 32dvh, 346px);
+    }
+  }
+
+  .ee-map-frame-workspace {
+    height: 420px;
+  }
+
+  @media (min-width: 640px) {
+    .ee-map-frame-workspace {
+      height: 500px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .ee-map-frame-workspace {
+      height: clamp(440px, 56dvh, 590px);
+    }
+  }
 }
 
 /* Breathing Ambient Animation (Hardware-Accelerated) */
