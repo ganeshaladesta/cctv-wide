@@ -111,7 +111,7 @@ export default function Loading() {
                 <div className="h-8 w-56 rounded bg-slate-800/75 animate-pulse" />
                 <div className="h-7 w-36 rounded-lg bg-slate-800/75 animate-pulse" />
               </div>
-              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[285px] sm:h-[320px] xl:h-[clamp(320px,40dvh,435px)] animate-pulse" />
+              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[268px] sm:h-[300px] xl:h-[clamp(300px,37.5dvh,408px)] animate-pulse" />
             </div>
 
             {/* CCTV Monitoring Card Skeleton */}
