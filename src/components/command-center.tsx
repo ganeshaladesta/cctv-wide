@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
   Search,
@@ -103,20 +104,44 @@ export default function CommandCenter({
   const [allCities, setAllCities] = useState<City[]>([]);
   const [allSources, setAllSources] = useState<CCTVSource[]>([]);
 
+  const pathname = usePathname();
+  const router = useRouter();
+  const isUnrasRoute = Boolean(
+    pathname?.startsWith("/unras") || pathname?.startsWith("/protests")
+  );
+
   const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    if (initialTab === "protests") return "protests";
     if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get("tab") as DashboardTab | null;
-      const validTabs: DashboardTab[] = ["overview", "map", "multiview", "directory", "provinces", "favorites", "protests"];
-      if (tabParam && validTabs.includes(tabParam)) {
-        return tabParam;
-      }
       if (window.location.pathname === "/unras" || window.location.pathname === "/protests") {
         return "protests";
+      }
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab") as DashboardTab | null;
+      const internalTabs: DashboardTab[] = ["overview", "map", "multiview", "directory"];
+      if (tabParam && internalTabs.includes(tabParam)) {
+        return tabParam;
       }
     }
     return initialTab || "overview";
   });
+
+  // Sync activeTab when App Router pathname changes between / and /unras
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isUnrasRoute) {
+      setActiveTab("protests");
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab") as DashboardTab | null;
+    const internalTabs: DashboardTab[] = ["overview", "map", "multiview", "directory"];
+    if (tabParam && internalTabs.includes(tabParam)) {
+      setActiveTab(tabParam);
+    } else {
+      setActiveTab(initialTab && internalTabs.includes(initialTab) ? initialTab : "overview");
+    }
+  }, [isUnrasRoute, initialTab]);
 
   // Navigation state URL synchronization
   const isInitialMount = useRef(true);
@@ -126,13 +151,15 @@ export default function CommandCenter({
     if (typeof window === "undefined") return;
 
     const handlePopState = () => {
+      if (window.location.pathname === "/unras" || window.location.pathname === "/protests") {
+        setActiveTab("protests");
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab") as DashboardTab | null;
-      const validTabs: DashboardTab[] = ["overview", "map", "multiview", "directory", "provinces", "favorites", "protests"];
-      if (tabParam && validTabs.includes(tabParam)) {
+      const internalTabs: DashboardTab[] = ["overview", "map", "multiview", "directory"];
+      if (tabParam && internalTabs.includes(tabParam)) {
         setActiveTab(tabParam);
-      } else if (window.location.pathname === "/unras" || window.location.pathname === "/protests") {
-        setActiveTab("protests");
       } else {
         setActiveTab("overview");
       }
@@ -142,36 +169,53 @@ export default function CommandCenter({
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Sync URL when activeTab changes
+  // Sync URL query param when internal Command Center tab changes on /
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isUnrasRoute) return;
+    if (window.location.pathname !== "/") return;
+
+    const internalTabs: DashboardTab[] = ["overview", "map", "multiview", "directory"];
+    if (!internalTabs.includes(activeTab)) return;
 
     if (isInitialMount.current) {
       isInitialMount.current = false;
-      const params = new URLSearchParams(window.location.search);
-      const currentParam = params.get("tab");
-      if (activeTab !== "map" && currentParam !== activeTab && window.location.pathname === "/") {
-        const url = new URL(window.location.href);
-        url.searchParams.set("tab", activeTab);
-        window.history.replaceState({ tab: activeTab }, "", url.pathname + url.search);
-      }
       return;
     }
 
     const url = new URL(window.location.href);
-    if (activeTab === "map") {
+    if (activeTab === "overview") {
       url.searchParams.delete("tab");
     } else {
       url.searchParams.set("tab", activeTab);
     }
-    const targetPath = window.location.pathname === "/unras" || window.location.pathname === "/protests"
-      ? window.location.pathname
-      : "/";
-    const newUrl = targetPath + (url.search ? url.search : "");
+    const newUrl = "/" + (url.search ? url.search : "");
     if (window.location.pathname + window.location.search !== newUrl) {
       window.history.pushState({ tab: activeTab }, "", newUrl);
     }
-  }, [activeTab]);
+  }, [activeTab, isUnrasRoute]);
+
+  const navigateToTab = useCallback(
+    (tab: DashboardTab) => {
+      if (tab === "protests") {
+        if (!isUnrasRoute) router.push("/unras");
+        return;
+      }
+      if (tab === "provinces") {
+        router.push("/kamera");
+        return;
+      }
+      if (tab === "favorites") {
+        router.push("/favorites");
+        return;
+      }
+      if (isUnrasRoute) {
+        router.push(tab === "overview" ? "/" : `/?tab=${tab}`);
+        return;
+      }
+      setActiveTab(tab);
+    },
+    [isUnrasRoute, router]
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
@@ -729,14 +773,17 @@ export default function CommandCenter({
     }
   }, [protestReturnModalId]);
 
-  const handleAddToMultiView = useCallback((cam: Camera) => {
-    setMultiViewCameras((prev) => {
-      if (prev.some((c) => c.id === cam.id)) return prev;
-      return [...prev, cam].slice(-9);
-    });
-    setCameraInteraction({ type: "none" });
-    setActiveTab("multiview");
-  }, []);
+  const handleAddToMultiView = useCallback(
+    (cam: Camera) => {
+      setMultiViewCameras((prev) => {
+        if (prev.some((c) => c.id === cam.id)) return prev;
+        return [...prev, cam].slice(-9);
+      });
+      setCameraInteraction({ type: "none" });
+      navigateToTab("multiview");
+    },
+    [navigateToTab]
+  );
 
   // Protest Monitoring Handlers
   const handleProtestMarkerClick = useCallback((event: ProtestEvent) => {
@@ -744,12 +791,15 @@ export default function CommandCenter({
     setIsProtestModalOpen(true);
   }, []);
 
-  const handleViewProtestOnMap = useCallback((event: ProtestEvent) => {
-    setActiveTab("map");
-    if (event.validated_lat !== null && event.validated_lng !== null) {
-      setFocusProtestEvent(event);
-    }
-  }, []);
+  const handleViewProtestOnMap = useCallback(
+    (event: ProtestEvent) => {
+      if (event.validated_lat !== null && event.validated_lng !== null) {
+        setFocusProtestEvent(event);
+      }
+      navigateToTab("map");
+    },
+    [navigateToTab]
+  );
 
   // Play Camera & resolve modal lifecycle without duplicate/stuck backdrops
   const handleSelectCameraToPlay = useCallback(
@@ -966,43 +1016,41 @@ export default function CommandCenter({
       {/* Breathing Navbar */}
       <ResponsiveHeader
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={navigateToTab}
         multiViewCount={multiViewCameras.length}
       />
 
-      {/* Command Center Workspace Tab Switcher */}
-      <div className="px-2.5 sm:px-4 lg:px-6 pt-2">
-        <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-[#060f1f]/80 border border-sky-500/20 p-1">
-          {[
-            { tab: "overview" as const, label: "Overview" },
-            { tab: "map" as const, label: "Peta Interaktif" },
-            { tab: "protests" as const, label: "Unjuk Rasa" },
-            { tab: "multiview" as const, label: `Multi-View (${multiViewCameras.length})` },
-            { tab: "directory" as const, label: "Direktori Kamera" },
-            { tab: "provinces" as const, label: "38 Provinsi" },
-            { tab: "favorites" as const, label: "Favorite", testId: "nav-tab-favorites" }
-          ].map((item) => {
-            const isActive = activeTab === item.tab;
-            return (
-              <button
-                key={item.tab}
-                type="button"
-                data-testid={item.testId}
-                onClick={() => setActiveTab(item.tab)}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  isActive
-                    ? "text-cyan-200 bg-sky-500/15 border border-sky-400/45 shadow-[0_0_14px_-6px_rgba(56,189,248,0.45)]"
-                    : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-sky-500/[0.07] border border-transparent"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+      {/* Command Center Workspace Tab Switcher (scoped to Command Center route) */}
+      {!isUnrasRoute && (
+        <div className="px-2.5 sm:px-4 lg:px-6 pt-2">
+          <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-[#060f1f]/80 border border-sky-500/20 p-1">
+            {[
+              { tab: "overview" as const, label: "Overview" },
+              { tab: "map" as const, label: "Peta Interaktif" },
+              { tab: "multiview" as const, label: `Multi-View (${multiViewCameras.length})` },
+              { tab: "directory" as const, label: "Direktori Kamera" }
+            ].map((item) => {
+              const isActive = activeTab === item.tab;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => navigateToTab(item.tab)}
+                  className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isActive
+                      ? "text-cyan-200 bg-sky-500/15 border border-sky-400/45 shadow-[0_0_14px_-6px_rgba(56,189,248,0.45)]"
+                      : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-sky-500/[0.07] border border-transparent"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      {activeTab === "overview" ? (
+      {!isUnrasRoute && activeTab === "overview" ? (
         <SecurityIntelligenceOverview
           cctvStats={stats}
           unrasStats={protestStats}
@@ -1032,14 +1080,14 @@ export default function CommandCenter({
               onProtestMarkerClick={handleProtestMarkerClick}
             />
           }
-          onSelectTab={setActiveTab}
+          onSelectTab={navigateToTab}
           onSelectProtest={(id) => {
             setSelectedProtestForModal(id);
             setIsProtestModalOpen(true);
           }}
           onRefresh={() => handleOperationalDateChange(selectedOperationalDateWib)}
         />
-      ) : (
+      ) : !isUnrasRoute ? (
         <>
           {/* Executive Security Situational Telemetry Strip (CCTV Readiness & National UNRAS Situation) */}
           <ExecutiveKpiStrip
@@ -1048,7 +1096,7 @@ export default function CommandCenter({
             activeProtests={protestEvents}
             dailyOverview={dailyOverview}
             operationalDate={selectedOperationalDateWib}
-            onSelectTab={setActiveTab}
+            onSelectTab={navigateToTab}
           />
 
           {/* Global Search & Animated Morph Dropdown Filter Bar (below Main Navbar) */}
@@ -1169,11 +1217,11 @@ export default function CommandCenter({
         </div>
       </section>
         </>
-      )}
+      ) : null}
 
       {/* Main Workspace Area */}
       <main className="relative z-[1] flex-1 max-w-[1600px] w-full mx-auto px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-3.5">
-        {activeTab === "map" && (
+        {!isUnrasRoute && activeTab === "map" && (
           <div className="space-y-3.5 sm:space-y-4">
             {/* ROW 3: Main Operational Workspace */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
@@ -1212,7 +1260,7 @@ export default function CommandCenter({
                     }
                   }}
                   onOpenDedicatedMultiView={handleOpenDedicatedMultiView}
-                  onViewAllProtests={() => setActiveTab("protests")}
+                  onViewAllProtests={() => navigateToTab("protests")}
                   cameras={cameras}
                   totalMatchingCameras={totalMatching}
                   onSelectCamera={handleDirectoryCameraClick}
@@ -1238,7 +1286,7 @@ export default function CommandCenter({
                     setFocusProtestEvent(event);
                   }
                 }}
-                onSelectTab={setActiveTab}
+                onSelectTab={navigateToTab}
               />
 
               <RegionalDistributionMatrix
@@ -1254,7 +1302,7 @@ export default function CommandCenter({
           </div>
         )}
 
-        {activeTab === "multiview" && (
+        {!isUnrasRoute && activeTab === "multiview" && (
           <MultiViewGrid
             cameras={multiViewCameras}
             onSetCameras={setMultiViewCameras}
@@ -1278,7 +1326,7 @@ export default function CommandCenter({
           />
         )}
 
-        {activeTab === "directory" && (
+        {!isUnrasRoute && activeTab === "directory" && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
               {cameras.slice(0, 12).map((cam, idx) => (
@@ -1455,7 +1503,7 @@ export default function CommandCenter({
           />
         )}
 
-        {activeTab === "protests" && (
+        {(isUnrasRoute || activeTab === "protests") && (
           <ProtestDashboard
             onViewOnMap={handleViewProtestOnMap}
             onSelectCameraToPlay={handleSelectCameraToPlay}

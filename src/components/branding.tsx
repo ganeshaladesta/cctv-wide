@@ -94,7 +94,7 @@ export function resolveRouteBreadcrumbs(
     return [{ label: "Command Center" }];
   }
   if (pathname.startsWith("/unras")) {
-    return [{ label: "Command Center", href: "/" }, { label: "Unjuk Rasa" }];
+    return [{ label: "Unjuk Rasa" }];
   }
   if (pathname.startsWith("/favorites")) {
     return [{ label: "Favorite CCTV" }];
@@ -150,13 +150,26 @@ export function MobileNavigation({
               onClick={onClose}
               data-testid="mobile-nav-command-center"
               className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
-                pathname === "/" || pathname?.startsWith("/unras")
+                pathname === "/"
                   ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
                   : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
               }`}
             >
               <MapIcon className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
               <span>Command Center</span>
+            </Link>
+            <Link
+              href="/unras"
+              onClick={onClose}
+              data-testid="mobile-nav-unras"
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors border ${
+                pathname?.startsWith("/unras")
+                  ? "bg-[#3B82F6]/20 border-[#3B82F6]/45 text-white"
+                  : "bg-[#111622] border-[var(--border-subtle)] text-[#E2E8F0] hover:bg-[#161C2B]"
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>Unjuk Rasa</span>
             </Link>
             <Link
               href="/favorites"
@@ -282,58 +295,20 @@ export function ResponsiveHeader({
     }
   }
 
-  const tabNavItems: Array<{
-    tab: DashboardTab;
-    label: string;
-    icon: React.ReactNode;
-    testId?: string;
-  }> = [
-    {
-      tab: "map",
-      label: "Peta Interaktif",
-      icon: <MapIcon className="w-3.5 h-3.5" />
-    },
-    {
-      tab: "protests",
-      label: "Unjuk Rasa",
-      icon: <Radio className="w-3.5 h-3.5 text-red-400" />
-    },
-    {
-      tab: "multiview",
-      label: `Multi-View (${multiViewCount})`,
-      icon: <Grid className="w-3.5 h-3.5" />
-    },
-    {
-      tab: "directory",
-      label: "Direktori Kamera",
-      icon: <FolderTree className="w-3.5 h-3.5" />
-    },
-    {
-      tab: "provinces",
-      label: "38 Provinsi",
-      icon: <Building2 className="w-3.5 h-3.5" />
-    },
-    {
-      tab: "favorites",
-      label: `Favorite (${favorites.length})`,
-      testId: "nav-tab-favorites",
-      icon: (
-        <Heart
-          className={`w-3.5 h-3.5 ${
-            favorites.length > 0 ? "fill-[#60A5FA] text-[#60A5FA]" : ""
-          }`}
-        />
-      )
-    }
-  ];
-
   const routeNavItems = [
     {
       href: "/",
       label: "Command Center",
       icon: <MapIcon className="w-3.5 h-3.5" />,
-      active: pathname === "/" || pathname?.startsWith("/unras"),
+      active: pathname === "/",
       testId: "header-link-command-center"
+    },
+    {
+      href: "/unras",
+      label: "Unjuk Rasa",
+      icon: <Activity className="w-3.5 h-3.5 text-amber-400" />,
+      active: pathname?.startsWith("/unras"),
+      testId: "header-link-unras"
     },
     {
       href: "/favorites",
@@ -402,18 +377,33 @@ export function ResponsiveHeader({
         aria-label="Navigasi Sidebar Utama"
         className="hidden xl:flex fixed left-0 top-0 bottom-0 w-60 z-[450] flex-col justify-between bg-[#050c19]/95 border-r border-sky-500/20 backdrop-blur-xl p-4"
       >
-        <div className="space-y-5 min-h-0 overflow-y-auto">
-          <div className="pb-3 border-b border-sky-500/15">
-            <AppBranding compact />
-          </div>
+        <div className="space-y-4 min-h-0 overflow-y-auto">
+          <Link
+            href="/"
+            className="block pb-3.5 border-b border-sky-500/15 space-y-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-xl"
+          >
+            {/* Row 1: Brand Logo and LIVE COMMAND Status */}
+            <div className="flex items-center justify-between gap-2">
+              <EagleEyesLogo size="md" animateHover={false} className="shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-[var(--border-subtle)] text-[#98A4B8] text-[10px] font-mono uppercase tracking-wider shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                <span>Live Command</span>
+              </span>
+            </div>
 
-          <div className="space-y-2">
-            <p className="px-2.5 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-sky-400/80">
-              TECH INTELLIGENCE
-              <br />
-              MONITORING SYSTEM
-            </p>
-            <nav aria-label="Menu Sidebar" className="space-y-1">
+            {/* Row 2 & Row 3: Application Name & Subtitle */}
+            <div className="space-y-1 min-w-0">
+              <div className="text-sm font-bold tracking-[0.08em] uppercase text-[#F3F6FB] leading-tight">
+                {APP_CONFIG.name}
+              </div>
+              <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-sky-400/80 leading-snug">
+                TECH INTELLIGENCE MONITORING SYSTEM
+              </p>
+            </div>
+          </Link>
+
+          {/* Row 4: Navigation */}
+          <nav aria-label="Menu Sidebar" className="space-y-1">
               {routeNavItems.map((item) => (
                 <Link
                   key={item.href}
@@ -435,19 +425,7 @@ export function ResponsiveHeader({
                   <span className="truncate">{item.label}</span>
                 </Link>
               ))}
-              <Link
-                href="/unras"
-                className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                  pathname?.startsWith("/unras")
-                    ? "text-cyan-200 bg-sky-500/15 border border-sky-400/45"
-                    : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-sky-500/[0.07] border border-transparent"
-                }`}
-              >
-                <Activity className="w-3.5 h-3.5 text-amber-400" />
-                <span className="truncate">Unjuk Rasa</span>
-              </Link>
             </nav>
-          </div>
         </div>
 
         {/* Sidebar Bottom Operational Network Card */}

@@ -152,7 +152,7 @@ export function ExecutiveKpiStrip({
                 {monitoringCount}
               </span>
               <span className="text-xs text-[#98A4B8] font-mono">
-                Monitoring • <strong className="text-amber-400">{scheduledCount}</strong> Terjadwal
+                Dalam Pemantauan • <strong className="text-amber-400">{scheduledCount}</strong> Terjadwal
               </span>
             </div>
             <div className="flex items-center justify-between text-[10px] text-[#98A4B8] mt-1 pt-1 border-t border-white/[0.06] font-mono">

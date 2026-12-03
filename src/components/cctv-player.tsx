@@ -31,6 +31,7 @@ interface CCTVPlayerProps {
   camera: Camera;
   autoPlay?: boolean;
   compact?: boolean;
+  className?: string;
   onClose?: () => void;
   onStatusChange?: (id: string, status: "ONLINE" | "OFFLINE") => void;
 }
@@ -65,6 +66,7 @@ export function CCTVPlayer({
   camera,
   autoPlay = true,
   compact = false,
+  className = "",
   onClose,
   onStatusChange
 }: CCTVPlayerProps) {
@@ -447,11 +449,11 @@ export function CCTVPlayer({
   return (
     <div
       ref={containerRef}
-      className="relative group w-full h-full min-h-[180px] aspect-video bg-[#050a14] rounded-xl overflow-hidden border border-sky-500/20 flex flex-col justify-between select-none shadow-[0_8px_24px_-14px_rgba(0,0,0,0.75)]"
+      className={`relative group w-full h-full min-h-[180px] aspect-video bg-[#050a14] rounded-xl overflow-hidden border border-sky-500/20 flex flex-col justify-between select-none shadow-[0_8px_24px_-14px_rgba(0,0,0,0.75)] ${className}`}
     >
       {/* Top Status & Attribution Overlay */}
       <div className="absolute top-0 inset-x-0 z-20 p-2.5 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-start justify-between gap-2 pointer-events-none">
-        <div className="min-w-0">
+        <div className="min-w-0 w-full">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${
@@ -522,7 +524,9 @@ export function CCTVPlayer({
             src={formatEmbedUrl(effectiveStreamUrl)}
             title={camera.name}
             loading="lazy"
-            className="w-full h-full border-0 min-h-[180px] aspect-video"
+            className={`w-full h-full border-0 aspect-video ${
+              compact ? "" : "min-h-[180px]"
+            }`}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
             onLoad={() => setLoading(false)}

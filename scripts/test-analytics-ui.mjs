@@ -237,8 +237,10 @@ test("7. MobileNavigation exposes unified global navigation and Keluar", () => {
   const analyticsMatches = brandingSrc.match(/data-testid="mobile-nav-analytics"/g) ?? [];
   assert.equal(analyticsMatches.length, 1);
 
-  // All 5 global routes exist in MobileNavigation
+  // All 6 global routes exist in MobileNavigation
   assert.match(brandingSrc, /data-testid="mobile-nav-command-center"/);
+  assert.match(brandingSrc, /data-testid="mobile-nav-unras"/);
+  assert.match(brandingSrc, /href="\/unras"/);
   assert.match(brandingSrc, /href="\/favorites"/);
   assert.match(brandingSrc, /href="\/kamera"/);
   assert.match(brandingSrc, /href="\/about"/);
@@ -266,7 +268,7 @@ test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Comma
     "utf8"
   );
 
-  // Unified routeNavItems in exact 1-5 order, followed by Keluar (6)
+  // Unified routeNavItems in exact 1-6 order, followed by Keluar
   const routeArrayMatch = brandingSrc.match(
     /const routeNavItems[\s\S]*?=\s*\[([\s\S]*?)\n\s*\];/
   );
@@ -274,19 +276,28 @@ test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Comma
   const routeTestIds = [...routeArrayMatch[1].matchAll(/testId:\s*"([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(routeTestIds, [
     "header-link-command-center",
+    "header-link-unras",
     "header-link-favorites",
     "header-link-provinces",
     "header-link-analytics",
     "header-link-about"
   ]);
+  // Command Center active state must match only "/" (not /unras)
+  assert.match(
+    routeArrayMatch[1],
+    /href:\s*"\/",\s*label:\s*"Command Center",[\s\S]*?active:\s*pathname === "\/",\s*testId:\s*"header-link-command-center"/
+  );
 
   assert.match(brandingSrc, /data-testid="header-logout-button"/);
   assert.match(brandingSrc, /function resolveRouteBreadcrumbs/);
   assert.match(brandingSrc, /data-testid="header-breadcrumbs"/);
 
-  // Command Center preserves its 6 internal workspace tabs below the global header
-  for (const tab of ["map", "protests", "multiview", "directory", "provinces", "favorites"]) {
+  // Command Center exposes only its 4 internal workspace tabs (no duplicate sidebar routes)
+  for (const tab of ["overview", "map", "multiview", "directory"]) {
     assert.ok(ccSrc.includes(`tab: "${tab}"`), `Command Center workspace tab ${tab} should exist`);
+  }
+  for (const dupTab of ["protests", "provinces", "favorites"]) {
+    assert.ok(!ccSrc.includes(`tab: "${dupTab}"`), `Duplicate workspace tab ${dupTab} should be removed`);
   }
 });
 

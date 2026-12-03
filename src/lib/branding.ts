@@ -2,7 +2,7 @@ export const APP_CONFIG = {
   name: "SCC - EAGLE EYES",
   shortName: "SCC - EAGLE EYES",
   title: "SCC - EAGLE EYES | Integrated Monitoring System",
-  subtitle: "Integrated Surveillance Command",
+  subtitle: "Pemantauan Unjuk Rasa • Monitoring CCTV • Intelijen Situasional",
   description:
     "Sistem pemantauan CCTV lalu lintas dan infrastruktur secara terintegrasi untuk mendukung monitoring situasi secara real-time.",
   copyright: "Developed by Ganesha Ladesta.",

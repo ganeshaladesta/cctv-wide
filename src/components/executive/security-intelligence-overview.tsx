@@ -50,14 +50,14 @@ function getStatusBadge(status: string) {
   const norm = normalizeProtestStatus(status);
   if (norm === "ongoing") {
     return {
-      label: "AKTIF",
+      label: "BERLANGSUNG",
       dotClass: "bg-red-400",
       badgeClass: "ee-badge-critical"
     };
   }
   if (norm === "monitoring") {
     return {
-      label: "PANTAUAN",
+      label: "DALAM PEMANTAUAN",
       dotClass: "bg-amber-400",
       badgeClass: "ee-badge-warning"
     };
@@ -177,10 +177,10 @@ export function SecurityIntelligenceOverview({
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-white">
-              SECURITY INTELLIGENCE OVERVIEW
+              SITUASI UNJUK RASA
             </h1>
             <p className="text-xs text-[#98A4B8]">
-              Situational awareness • Live monitoring • Operational intelligence
+              Pemantauan Unjuk Rasa • Monitoring CCTV • Intelijen Situasional
             </p>
           </div>
         </div>
@@ -205,7 +205,7 @@ export function SecurityIntelligenceOverview({
 
       {/* Row 1: 4 Operational KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        {/* 1. ACTIVE INCIDENTS */}
+        {/* 1. PEMANTAUAN UNJUK RASA */}
         <ProgramsCard
           index={0}
           enableShimmer
@@ -213,7 +213,7 @@ export function SecurityIntelligenceOverview({
           className="rounded-2xl ee-tech-panel p-4 cursor-pointer hover:border-sky-400/50 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sky-300">
-            <span>ACTIVE INCIDENTS</span>
+            <span>PEMANTAUAN UNJUK RASA</span>
             <ShieldAlert className="w-4 h-4 text-sky-400" />
           </div>
           <div className="mt-2 flex items-end justify-between gap-2">
@@ -222,7 +222,7 @@ export function SecurityIntelligenceOverview({
                 {totalPoints}
               </p>
               <p className="mt-1.5 text-[11px] font-mono text-slate-400">
-                {ongoingCount} Aktif • {monitoringCount} Pantauan • {scheduledCount} Terjadwal
+                {ongoingCount} Berlangsung • {monitoringCount} Dalam Pemantauan • {scheduledCount} Terjadwal
               </p>
             </div>
             <svg viewBox="0 0 64 24" className="w-16 h-6 shrink-0" aria-hidden="true">
@@ -237,7 +237,7 @@ export function SecurityIntelligenceOverview({
           </div>
         </ProgramsCard>
 
-        {/* 2. CAMERAS ONLINE */}
+        {/* 2. MONITORING CCTV */}
         <ProgramsCard
           index={1}
           enableShimmer
@@ -245,7 +245,7 @@ export function SecurityIntelligenceOverview({
           className="rounded-2xl ee-tech-panel p-4 cursor-pointer hover:border-emerald-400/50 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-sky-300">
-            <span>CAMERAS ONLINE</span>
+            <span>MONITORING CCTV</span>
             <Video className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="mt-2 flex items-end justify-between gap-2">
@@ -353,10 +353,10 @@ export function SecurityIntelligenceOverview({
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                    LIVE SITUATIONAL MAP
+                    PETA SITUASI UNJUK RASA
                   </h2>
                   <p className="text-[11px] text-[#98A4B8]">
-                    Sebaran kejadian dan aktivitas unjuk rasa secara real-time
+                    Sebaran lokasi kegiatan UNRAS dan titik CCTV secara real-time
                   </p>
                 </div>
               </div>
@@ -382,7 +382,7 @@ export function SecurityIntelligenceOverview({
                 <Video className="w-4 h-4 text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                    LIVE CCTV MONITORING
+                    MONITORING CCTV
                   </h2>
                   <p className="text-[11px] text-[#98A4B8]">
                     Pantauan langsung titik-titik strategis
@@ -404,15 +404,31 @@ export function SecurityIntelligenceOverview({
                 Belum ada kamera pratinjau aktif. Buka Multi-View untuk memilih kamera.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
                 {previewCameras.slice(0, 4).map((cam) => (
-                  <div key={cam.id} className="space-y-1.5 min-w-0">
-                    <CCTVPlayer camera={cam} compact autoPlay />
-                    <div className="px-0.5">
-                      <p className="text-[11px] font-mono font-semibold text-slate-200 truncate">
+                  <div
+                    key={cam.id}
+                    className="w-full min-w-0 box-border rounded-xl border border-sky-500/20 bg-[#050a14] overflow-hidden flex flex-col shadow-[0_8px_24px_-14px_rgba(0,0,0,0.75)]"
+                  >
+                    <div className="w-full min-w-0 aspect-video overflow-hidden">
+                      <CCTVPlayer
+                        camera={cam}
+                        compact
+                        autoPlay
+                        className="rounded-none border-0 shadow-none min-h-0"
+                      />
+                    </div>
+                    <div className="w-full min-w-0 box-border px-2.5 py-2 border-t border-sky-500/15 bg-[#070d18] overflow-hidden">
+                      <p
+                        title={cam.name}
+                        className="w-full text-[11px] font-mono font-semibold text-slate-200 truncate"
+                      >
                         {cam.name}
                       </p>
-                      <p className="text-[10px] text-[#98A4B8] truncate">
+                      <p
+                        title={`${cam.city_name} • ${cam.province_name}`}
+                        className="w-full text-[10px] text-[#98A4B8] truncate mt-0.5"
+                      >
                         {cam.city_name} • {cam.province_name}
                       </p>
                     </div>
@@ -431,10 +447,10 @@ export function SecurityIntelligenceOverview({
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                  INTELLIGENCE FEED
+                  LAPORAN KEGIATAN UNRAS
                 </h2>
                 <p className="text-[11px] text-[#98A4B8]">
-                  Pembaruan situasi, perkembangan, dan informasi penting
+                  Pembaruan situasi, lokasi kegiatan UNRAS, dan informasi penting
                 </p>
               </div>
             </div>
@@ -498,10 +514,10 @@ export function SecurityIntelligenceOverview({
                 <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                    INCIDENT ACTIVITY
+                    AKTIVITAS TERKINI
                   </h2>
                   <p className="text-[11px] text-[#98A4B8]">
-                    Sebaran jadwal aksi per rentang jam (WIB)
+                    Sebaran jadwal kegiatan UNRAS per rentang jam (WIB)
                   </p>
                 </div>
               </div>
@@ -509,7 +525,7 @@ export function SecurityIntelligenceOverview({
                 <span className="text-xl font-extrabold font-mono text-white leading-none block">
                   {protestEvents.length}
                 </span>
-                <span className="text-[10px] text-[#98A4B8]">Total Kejadian</span>
+                <span className="text-[10px] text-[#98A4B8]">Total Kegiatan UNRAS</span>
               </div>
             </div>
 
