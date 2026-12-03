@@ -757,6 +757,9 @@ export function AppFooter() {
                   <p className="text-[11px] font-mono text-[#98A4B8] leading-snug">
                     {APP_CONFIG.institutional.developedByText}
                   </p>
+                  <p className="text-[11px] font-mono text-[#98A4B8] leading-snug">
+                    {APP_CONFIG.institutional.dataAnalysisByText}
+                  </p>
                 </div>
               </div>
             </div>

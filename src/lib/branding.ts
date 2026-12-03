@@ -13,6 +13,7 @@ export const APP_CONFIG = {
     propertyOfText: "Property of Bank Indonesia",
     poweredByText: "Powered by SCC - EAGLE EYES",
     developedByText: "Developed by Ganesha Ladesta",
+    dataAnalysisByText: "Data Analysis by Septa Dwi Cahya",
     logoPath: "/assets/logo-bank-indonesia.webp"
   },
   favicons: {
