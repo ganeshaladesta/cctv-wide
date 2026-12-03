@@ -508,11 +508,11 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className={`grid grid-cols-1 xl:grid-cols-12 ${isCompactFullscreen ? "gap-2" : "gap-3.5"} items-start`}>
+      <div className={`grid grid-cols-1 xl:grid-cols-12 ${isCompactFullscreen ? "gap-2 items-start" : "gap-3.5 items-start xl:items-stretch"}`}>
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
         <div className={`xl:col-span-8 flex flex-col ${isCompactFullscreen ? "gap-2" : "gap-3.5"} min-w-0`}>
           {/* LIVE SITUATIONAL MAP */}
-          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-3.5 gap-2.5"} flex flex-col`}>
+          <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-3.5 gap-2.5 xl:flex-1 xl:min-h-0"} flex flex-col`}>
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
@@ -536,7 +536,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 ee-map-frame-overview">
+            <div className={`rounded-xl overflow-hidden border border-sky-500/20 ee-map-frame-overview ${isCompactFullscreen ? "" : "xl:flex-1"}`}>
               {mapElement}
             </div>
           </div>
