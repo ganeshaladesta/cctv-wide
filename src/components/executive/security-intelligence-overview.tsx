@@ -148,7 +148,7 @@ export function SecurityIntelligenceOverview({
         if (pa !== pb) return pa - pb;
         return (b.tanggal || "").localeCompare(a.tanggal || "");
       })
-      .slice(0, 4);
+      .slice(0, 3);
   }, [protestEvents]);
 
   // Real time-of-day distribution of active protestEvents (06:00 - 21:00 WIB in 3h buckets)
@@ -430,7 +430,7 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
         <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
           {/* LIVE SITUATIONAL MAP */}
@@ -542,9 +542,9 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0 xl:min-h-0">
+        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
           {/* INTELLIGENCE FEED */}
-          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-3 xl:flex-1 xl:min-h-0">
+          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5 shrink-0">
               <Radio className="w-4 h-4 text-sky-400 shrink-0" />
               <div>
@@ -557,7 +557,7 @@ export function SecurityIntelligenceOverview({
               </div>
             </div>
 
-            <div className="space-y-2.5 min-h-[220px] xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-1">
+            <div className="space-y-2 max-h-[218px] overflow-y-auto pr-1">
               {isInitialUnrasLoading ? (
                 [0, 1, 2].map((idx) => (
                   <div
