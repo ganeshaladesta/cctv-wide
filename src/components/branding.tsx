@@ -377,32 +377,35 @@ export function ResponsiveHeader({
         aria-label="Navigasi Sidebar Utama"
         className="hidden xl:flex fixed left-0 top-0 bottom-0 w-60 z-[450] flex-col justify-between bg-[#050c19]/95 border-r border-sky-500/20 backdrop-blur-xl p-4"
       >
-        <div className="space-y-4 min-h-0 overflow-y-auto">
+        <div className="space-y-3 min-h-0 overflow-y-auto">
           <Link
             href="/"
-            className="block pb-3.5 border-b border-sky-500/15 space-y-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-xl"
+            data-testid="sidebar-brand-link"
+            className="block px-2.5 pt-0.5 pb-3 border-b border-sky-500/15 space-y-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-xl"
           >
-            {/* Row 1: Brand Logo and LIVE COMMAND Status */}
+            {/* Brand Header: Logo on left, compact LIVE COMMAND badge on right */}
             <div className="flex items-center justify-between gap-2">
-              <EagleEyesLogo size="md" animateHover={false} className="shrink-0" />
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-[var(--border-subtle)] text-[#98A4B8] text-[10px] font-mono uppercase tracking-wider shrink-0">
+              <EagleEyesLogo size="sm" animateHover={false} className="shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.04] border border-[var(--border-subtle)] text-[#98A4B8] text-[9.5px] font-mono uppercase tracking-wider shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                 <span>Live Command</span>
               </span>
             </div>
 
-            {/* Row 2 & Row 3: Application Name & Subtitle */}
-            <div className="space-y-1 min-w-0">
-              <div className="text-sm font-bold tracking-[0.08em] uppercase text-[#F3F6FB] leading-tight">
+            {/* Application Identity */}
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-[13px] font-bold tracking-[0.08em] uppercase text-[#F3F6FB] leading-tight">
                 {APP_CONFIG.name}
               </div>
-              <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-sky-400/80 leading-snug">
-                TECH INTELLIGENCE MONITORING SYSTEM
+              <p className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-sky-400/80 leading-[1.35]">
+                TECH INTELLIGENCE
+                <br />
+                MONITORING SYSTEM
               </p>
             </div>
           </Link>
 
-          {/* Row 4: Navigation */}
+          {/* Navigation */}
           <nav aria-label="Menu Sidebar" className="space-y-1">
               {routeNavItems.map((item) => (
                 <Link

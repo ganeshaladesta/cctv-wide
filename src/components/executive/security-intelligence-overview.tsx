@@ -343,12 +343,12 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 2 & 3: Asymmetric 12-Column Intelligence Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
-        <div className="xl:col-span-8 space-y-4 min-w-0">
+        <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
           {/* LIVE SITUATIONAL MAP */}
-          <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-3 xl:flex-1 xl:min-h-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
                 <div>
@@ -370,13 +370,13 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[360px] sm:h-[420px]">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[300px] sm:h-[340px] xl:h-auto xl:min-h-[280px] xl:flex-1">
               {mapElement}
             </div>
           </div>
 
           {/* LIVE CCTV MONITORING */}
-          <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
+          <div className="rounded-2xl ee-tech-panel p-4 space-y-3 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <Video className="w-4 h-4 text-sky-400 shrink-0" />
@@ -440,7 +440,7 @@ export function SecurityIntelligenceOverview({
         </div>
 
         {/* Right 4 Columns: Intelligence Feed + Incident Activity + System Health */}
-        <div className="xl:col-span-4 space-y-4 min-w-0">
+        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0">
           {/* INTELLIGENCE FEED */}
           <div className="rounded-2xl ee-tech-panel p-4 space-y-3">
             <div className="flex items-center gap-2.5">
