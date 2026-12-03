@@ -133,13 +133,13 @@ export function MonthlyTrendChart({
   const activeCoord = activeIndex !== null ? pointCoords[activeIndex] ?? null : null;
   const activeIsWave1 = Boolean(
     activePoint &&
-      activePoint.distinctEvents > 0 &&
-      wave1PeakMonths.includes(activePoint.fullLabel)
+    activePoint.distinctEvents > 0 &&
+    wave1PeakMonths.includes(activePoint.fullLabel)
   );
   const activeIsWave2 = Boolean(
     activePoint &&
-      activePoint.distinctEvents > 0 &&
-      wave2PeakMonths.includes(activePoint.fullLabel)
+    activePoint.distinctEvents > 0 &&
+    wave2PeakMonths.includes(activePoint.fullLabel)
   );
 
   return (
@@ -362,15 +362,14 @@ export function MonthlyTrendChart({
                       ? "none"
                       : `opacity 450ms ease ${delayMs + 200}ms`
                   }}
-                  className={`text-[10px] font-mono font-semibold ${
-                    point.distinctEvents === 0
+                  className={`text-[10px] font-mono font-semibold ${point.distinctEvents === 0
                       ? "fill-slate-500"
                       : isWave1Peak || isWave2Peak
                         ? "fill-amber-300"
                         : isHighlightedPeak
                           ? "fill-sky-300"
                           : "fill-slate-200"
-                  }`}
+                    }`}
                 >
                   {point.distinctEvents}
                 </text>
@@ -378,15 +377,14 @@ export function MonthlyTrendChart({
                   x={xCenter}
                   y={chartHeight - 10}
                   textAnchor="middle"
-                  className={`text-[10px] font-medium ${
-                    isActive
+                  className={`text-[10px] font-medium ${isActive
                       ? "fill-white font-bold"
                       : isWave1Peak || isWave2Peak
                         ? "fill-amber-300 font-semibold"
                         : isHighlightedPeak
                           ? "fill-sky-300 font-semibold"
                           : "fill-slate-400"
-                  }`}
+                    }`}
                 >
                   {point.shortLabel}
                 </text>
