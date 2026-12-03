@@ -5,32 +5,32 @@
 :root {
   color-scheme: dark;
 
-  /* Core Backgrounds & Surfaces */
-  --bg-primary: #07090d;
-  --bg-secondary: #0c1018;
-  --bg-loader: #090b10;
-  --surface-1: #111622;
-  --surface-2: #161c2b;
-  --surface-3: #1c2436;
-  --surface-glass: rgba(10, 14, 22, 0.84);
-  --surface-glass-strong: rgba(9, 11, 16, 0.94);
+  /* Core Backgrounds & Surfaces — Tech Intelligence Command Center */
+  --bg-primary: #050a14;
+  --bg-secondary: #081224;
+  --bg-loader: #060b16;
+  --surface-1: #091428;
+  --surface-2: #0d1b34;
+  --surface-3: #122444;
+  --surface-glass: rgba(7, 15, 30, 0.86);
+  --surface-glass-strong: rgba(6, 12, 24, 0.95);
 
-  /* Hairline Borders */
-  --border-subtle: rgba(226, 232, 240, 0.08);
-  --border-default: rgba(226, 232, 240, 0.13);
-  --border-strong: rgba(226, 232, 240, 0.24);
-  --border-accent: rgba(59, 130, 246, 0.45);
+  /* Fine Technical Borders */
+  --border-subtle: rgba(56, 189, 248, 0.12);
+  --border-default: rgba(56, 189, 248, 0.2);
+  --border-strong: rgba(56, 189, 248, 0.34);
+  --border-accent: rgba(34, 211, 238, 0.52);
 
   /* Typography Colors */
   --text-primary: #f3f6fb;
   --text-secondary: #98a4b8;
   --text-muted: #657287;
 
-  /* Controlled Accents */
+  /* Controlled Accents (Electric Cyan & Cobalt) */
   --accent-silver: #e2e8f0;
-  --accent-blue: #3b82f6;
-  --accent-blue-hover: #60a5fa;
-  --accent-blue-soft: rgba(59, 130, 246, 0.14);
+  --accent-blue: #38bdf8;
+  --accent-blue-hover: #67e8f9;
+  --accent-blue-soft: rgba(56, 189, 248, 0.14);
 
   /* Semantic Status Colors */
   --status-success: #10b981;
@@ -187,16 +187,40 @@
 
   .ee-surface-elevated {
     background-color: var(--surface-2);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-elevated);
   }
 
   .ee-shell-surface {
     background-color: var(--surface-glass);
     border: 1px solid var(--border-default);
-    box-shadow: var(--shadow-shell);
+    box-shadow: var(--shadow-shell), 0 0 24px -12px rgba(56, 189, 248, 0.2);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
+  }
+
+  .ee-tech-panel {
+    background: linear-gradient(180deg, rgba(11, 23, 44, 0.94) 0%, rgba(7, 15, 30, 0.96) 100%);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-card), inset 0 1px 0 0 rgba(56, 189, 248, 0.08);
+  }
+
+  .ee-badge-healthy {
+    background-color: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.38);
+    color: #6ee7b7;
+  }
+
+  .ee-badge-warning {
+    background-color: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    color: #fcd34d;
+  }
+
+  .ee-badge-critical {
+    background-color: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
   }
 
   .ee-input {

@@ -114,10 +114,10 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={0}
             enableShimmer
-            className={`p-3 sm:p-3.5 rounded-2xl ee-surface transition-all cursor-pointer group ${
+            className={`p-3 sm:p-3.5 rounded-2xl ee-tech-panel transition-all cursor-pointer group ${
               ongoingCount > 0
-                ? "border-red-500/40 bg-red-950/20 hover:border-red-400"
-                : "border-[var(--border-default)] hover:border-white/20"
+                ? "border-red-500/45 bg-red-950/25 hover:border-red-400"
+                : "border-sky-500/20 hover:border-sky-400/45"
             }`}
             onClick={() => onFilterUnrasStatus?.("ongoing")}
           >
@@ -140,7 +140,7 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={1}
             enableShimmer
-            className="p-3 sm:p-3.5 rounded-2xl ee-surface border-purple-500/25 hover:border-purple-400/50 transition-all cursor-pointer group"
+            className="p-3 sm:p-3.5 rounded-2xl ee-tech-panel border-purple-500/30 hover:border-purple-400/55 transition-all cursor-pointer group"
             onClick={() => onFilterUnrasStatus?.("monitoring")}
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
@@ -165,7 +165,7 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={2}
             enableShimmer
-            className="p-3 sm:p-3.5 rounded-2xl ee-surface border-blue-500/25 hover:border-blue-400/50 transition-all cursor-pointer group"
+            className="p-3 sm:p-3.5 rounded-2xl ee-tech-panel border-sky-500/25 hover:border-cyan-400/50 transition-all cursor-pointer group"
             onClick={() => onSelectTab("protests")}
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
@@ -187,7 +187,7 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={3}
             enableShimmer
-            className="p-3 sm:p-3.5 rounded-2xl ee-surface border-[var(--border-default)] hover:border-[var(--border-strong)] transition-all cursor-pointer group"
+            className="p-3 sm:p-3.5 rounded-2xl ee-tech-panel border-sky-500/25 hover:border-cyan-400/50 transition-all cursor-pointer group"
             onClick={() => onSelectTab("directory")}
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
@@ -207,7 +207,7 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={4}
             enableShimmer
-            className="p-3 sm:p-3.5 rounded-2xl ee-surface border-emerald-500/25 hover:border-emerald-400/50 transition-all cursor-pointer group"
+            className="p-3 sm:p-3.5 rounded-2xl ee-tech-panel border-emerald-500/30 hover:border-emerald-400/55 transition-all cursor-pointer group"
             onClick={() => onSelectTab("directory")}
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
@@ -227,7 +227,7 @@ export function ExecutiveKpiStrip({
           <ProgramsCard
             index={5}
             enableShimmer
-            className="p-3 sm:p-3.5 rounded-2xl ee-surface border-red-500/20 hover:border-red-400/40 transition-all cursor-pointer group"
+            className="p-3 sm:p-3.5 rounded-2xl ee-tech-panel border-red-500/25 hover:border-red-400/45 transition-all cursor-pointer group"
             onClick={() => onSelectTab("directory")}
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">

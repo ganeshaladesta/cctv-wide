@@ -402,7 +402,7 @@ export function ResponsiveHeader({
 
             {/* Right Desktop Global Navigation (xl+) */}
             <div className="hidden xl:flex items-center gap-1.5 shrink-0">
-              <div className="flex items-center gap-1 rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1">
+              <div className="flex items-center gap-1 rounded-xl bg-[#060f1f]/80 border border-sky-500/20 p-1">
                 {routeNavItems.map((item) => (
                   <Link
                     key={item.href}
@@ -410,8 +410,8 @@ export function ResponsiveHeader({
                     data-testid={item.testId}
                     className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       item.active
-                        ? "text-white bg-[#3B82F6]/20 border border-[#3B82F6]/45"
-                        : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.05]"
+                        ? "text-cyan-200 bg-sky-500/15 border border-sky-400/45 shadow-[0_0_16px_-6px_rgba(56,189,248,0.45)]"
+                        : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-sky-500/[0.07] border border-transparent"
                     }`}
                   >
                     {item.icon}

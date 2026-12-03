@@ -447,7 +447,7 @@ export function CCTVPlayer({
   return (
     <div
       ref={containerRef}
-      className="relative group w-full h-full min-h-[180px] aspect-video bg-[#07090D] rounded-xl overflow-hidden border border-[var(--border-default)] flex flex-col justify-between select-none"
+      className="relative group w-full h-full min-h-[180px] aspect-video bg-[#050a14] rounded-xl overflow-hidden border border-sky-500/20 flex flex-col justify-between select-none shadow-[0_8px_24px_-14px_rgba(0,0,0,0.75)]"
     >
       {/* Top Status & Attribution Overlay */}
       <div className="absolute top-0 inset-x-0 z-20 p-2.5 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-start justify-between gap-2 pointer-events-none">
