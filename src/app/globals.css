@@ -256,8 +256,8 @@
 
   @media (min-width: 1280px) {
     .ee-map-frame-overview {
-      height: 390px;
-      min-height: 360px;
+      height: 495px;
+      min-height: 420px;
     }
 
     [data-compact-fullscreen="true"] .ee-map-frame-overview {
@@ -269,12 +269,12 @@
   }
 
   .ee-unras-report-list {
-    max-height: 240px;
+    max-height: 405px;
   }
 
   @media (min-width: 1280px) {
     .ee-unras-report-list {
-      height: 290px;
+      height: 405px;
       max-height: none;
     }
 
