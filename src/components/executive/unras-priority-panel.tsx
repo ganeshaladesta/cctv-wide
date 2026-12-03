@@ -340,7 +340,7 @@ export function UnrasPriorityPanel({
   return (
     <div
       data-testid="executive-priority-sidebar"
-      className="rounded-2xl ee-tech-panel flex flex-col overflow-hidden min-w-0 ee-map-frame-workspace"
+      className="rounded-2xl ee-tech-panel flex flex-col overflow-hidden min-w-0 h-[520px] sm:h-[600px] lg:h-[660px]"
     >
       {/* Top Header Mode Switcher */}
       <div className="px-3 py-2 bg-[#071122] border-b border-sky-500/20 flex items-center justify-between gap-2 shrink-0">
