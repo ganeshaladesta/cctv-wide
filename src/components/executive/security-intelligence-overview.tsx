@@ -667,7 +667,7 @@ export function SecurityIntelligenceOverview({
 
             <div
               data-testid="overview-unras-report-list"
-              className="space-y-2 max-h-[240px] xl:max-h-[210px] overflow-y-auto overscroll-contain pr-1"
+              className="space-y-2 ee-unras-report-list overflow-y-auto overscroll-contain pr-1"
             >
               {isInitialUnrasLoading ? (
                 [0, 1, 2].map((idx) => (

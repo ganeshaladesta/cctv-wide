@@ -142,7 +142,7 @@ export default function Loading() {
             {/* UNRAS Report Card Skeleton */}
             <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3 flex flex-col gap-2">
               <div className="h-8 w-52 rounded bg-slate-800/75 animate-pulse" />
-              <div className="space-y-2 max-h-[240px] xl:max-h-[210px] overflow-hidden">
+              <div className="space-y-2 ee-unras-report-list overflow-hidden">
                 {[0, 1].map((i) => (
                   <div
                     key={i}

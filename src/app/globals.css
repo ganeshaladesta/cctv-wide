@@ -256,9 +256,22 @@
 
   @media (min-width: 1280px) {
     .ee-map-frame-overview {
-      height: clamp(250px, 30vh, 320px);
-      min-height: 250px;
-      max-height: 320px;
+      height: clamp(220px, calc(100vh - 630px), 445px);
+      height: clamp(220px, calc(100dvh - 630px), 445px);
+      min-height: 220px;
+      max-height: 445px;
+    }
+  }
+
+  .ee-unras-report-list {
+    max-height: 240px;
+  }
+
+  @media (min-width: 1280px) {
+    .ee-unras-report-list {
+      height: clamp(165px, calc(100vh - 684px), 390px);
+      height: clamp(165px, calc(100dvh - 684px), 390px);
+      max-height: none;
     }
   }
 }
