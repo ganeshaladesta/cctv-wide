@@ -12,6 +12,7 @@ import {
   Radio,
   RefreshCw,
   ShieldAlert,
+  Users,
   Video
 } from "lucide-react";
 import { Camera, DashboardStats } from "@/lib/types";
@@ -113,31 +114,26 @@ export function SecurityIntelligenceOverview({
     (p) => normalizeProtestStatus(p.status) === "completed"
   ).length;
 
-  // Distinct affected cities/regencies (null/unknown excluded from count)
-  const knownCityKeys = useMemo(() => {
-    const set = new Set<string>();
+  // Aggregate authoritative crowd estimates (never treat null as zero)
+  const crowdStats = useMemo(() => {
+    let total = 0;
+    let validCount = 0;
     for (const ev of distinctEvents) {
-      const raw = (ev.kota_kabupaten || "").trim();
-      const norm = raw.toLowerCase();
-      if (norm && norm !== "unknown" && norm !== "-" && norm !== "n/a") {
-        set.add(norm);
+      const val = ev.actual_crowd_size ?? ev.estimasi_massa_source;
+      if (typeof val === "number" && Number.isFinite(val) && val >= 0) {
+        total += val;
+        validCount += 1;
       }
     }
-    return set;
-  }, [distinctEvents]);
+    if (validCount === 0 && distinctEvents.length === 0 && dailyOverview && dailyOverview.total_estimated_crowd > 0) {
+      return { hasEstimate: true, total: dailyOverview.total_estimated_crowd };
+    }
+    return { hasEstimate: validCount > 0, total };
+  }, [distinctEvents, dailyOverview]);
 
-  const affectedProvincesCount = dailyOverview
-    ? dailyOverview.affected_provinces_count
-    : new Set(
-        distinctEvents
-          .map((p) => (p.provinsi || "").trim())
-          .filter((v) => v && v.toLowerCase() !== "unknown")
-      ).size;
-
-  const affectedCitiesDisplay =
-    distinctEvents.length > 0 && knownCityKeys.size === 0
-      ? "—"
-      : knownCityKeys.size;
+  const estimatedCrowdDisplay = crowdStats.hasEstimate
+    ? `±${crowdStats.total.toLocaleString("id-ID")}`
+    : "—";
 
   const uptimePct =
     cctvStats.total_cameras > 0
@@ -313,7 +309,7 @@ export function SecurityIntelligenceOverview({
           </div>
         </ProgramsCard>
 
-        {/* KPI 4: WILAYAH TERDAMPAK */}
+        {/* KPI 4: ESTIMASI MASSA */}
         <ProgramsCard
           index={3}
           enableShimmer
@@ -321,20 +317,20 @@ export function SecurityIntelligenceOverview({
           className="rounded-2xl ee-tech-panel border-cyan-500/30 p-4 cursor-pointer hover:border-cyan-400/60 transition-all"
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-            <span>WILAYAH TERDAMPAK</span>
-            <Compass className="w-4 h-4 text-cyan-400 shrink-0" />
+            <span>ESTIMASI MASSA</span>
+            <Users className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
           <div className="mt-2.5 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none">
-                {affectedCitiesDisplay}
+              <p className="text-3xl font-extrabold font-mono tabular-nums text-white leading-none truncate">
+                {estimatedCrowdDisplay}
               </p>
               <p className="mt-1.5 text-[11px] font-mono text-slate-300 truncate">
-                Kota/Kab • {affectedProvincesCount} Provinsi
+                Akumulasi estimasi massa kegiatan UNRAS
               </p>
             </div>
             <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 shrink-0">
-              LOKASI
+              ESTIMASI
             </span>
           </div>
         </ProgramsCard>
