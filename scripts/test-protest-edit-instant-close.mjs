@@ -173,8 +173,25 @@ test("6. ProtestFormModal edit mode closes synchronously without awaiting PATCH"
     path.resolve(process.cwd(), "src/components/protests/protest-form-modal.tsx"),
     "utf8"
   );
+  const detailSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/protests/protest-detail-modal.tsx"),
+    "utf8"
+  );
+  const mutationSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/lib/protest-edit-mutation.ts"),
+    "utf8"
+  );
+
   assert.ok(formSrc.includes("onBackgroundSave"), "ProtestFormModal must support onBackgroundSave");
   assert.ok(formSrc.includes("isProtestEditInFlight"), "ProtestFormModal must guard duplicate edits");
+  assert.ok(formSrc.includes("submittingEditRef"), "ProtestFormModal must prevent synchronous double-clicks");
   assert.ok(formSrc.includes("getFailedProtestEditDraft"), "ProtestFormModal must restore failed draft on reopen");
+  assert.match(mutationSrc, /credentials:\s*"same-origin"/);
+
+  assert.match(detailSrc, /Menyimpan perubahan data UNRAS\.\.\./);
+  assert.match(detailSrc, /Perubahan data UNRAS berhasil disimpan/);
+  assert.match(detailSrc, /unras-toast-retry-btn/);
+  assert.match(detailSrc, /unras-retry-draft-btn/);
+  assert.match(detailSrc, /getFailedProtestEditDraft/);
 });
 

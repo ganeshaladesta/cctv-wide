@@ -30,7 +30,8 @@ import {
 } from "@/lib/analytics-ui";
 import {
   HorizontalBarList,
-  MonthlyTrendChart
+  MonthlyTrendChart,
+  type TrendChartType
 } from "@/components/analytics/analytics-charts";
 import { IssueStepProgress } from "@/components/analytics/issue-step-progress";
 import {
@@ -108,6 +109,7 @@ export function AnalyticsDashboard() {
     initialInfographics.status === "miss"
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [trendChartType, setTrendChartType] = useState<TrendChartType>("bar");
 
   const abortRef = useRef<AbortController | null>(null);
   const authAbortRef = useRef<AbortController | null>(null);
@@ -501,9 +503,42 @@ export function AnalyticsDashboard() {
                     </p>
                   </div>
                 </div>
+
+                <div
+                  role="group"
+                  aria-label="Pilih tipe grafik tren bulanan"
+                  data-testid="trend-chart-switcher"
+                  className="inline-flex items-center rounded-lg border border-sky-500/25 bg-slate-950/80 p-0.5 text-[11px]"
+                >
+                  {(
+                    [
+                      { key: "bar", label: "Bar" },
+                      { key: "line", label: "Line" }
+                    ] as const
+                  ).map((opt) => {
+                    const active = trendChartType === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        data-testid={`trend-chart-btn-${opt.key}`}
+                        aria-pressed={active}
+                        onClick={() => setTrendChartType(opt.key)}
+                        className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? "bg-sky-500/25 text-sky-300 border border-sky-400/40"
+                            : "text-slate-400 hover:text-slate-200 border border-transparent"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <MonthlyTrendChart
                 series={twelveMonthSeries}
+                chartType={trendChartType}
                 wave1PeakMonths={wave1Peak.peakMonths}
                 wave2PeakMonths={wave2Peak.peakMonths}
               />

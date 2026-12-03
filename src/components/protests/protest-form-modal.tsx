@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import {
@@ -142,6 +142,7 @@ export function ProtestFormModal({
   });
 
   const [showCustomLocationInput, setShowCustomLocationInput] = useState(false);
+  const submittingEditRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -150,7 +151,11 @@ export function ProtestFormModal({
 
   // Initialize or reset form on open / initialData change
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      submittingEditRef.current = false;
+      return;
+    }
+    submittingEditRef.current = false;
     setShowCustomLocationInput(false);
 
     if (mode === "edit" && initialData) {
@@ -406,6 +411,7 @@ export function ProtestFormModal({
     };
 
     if (mode === "edit") {
+      if (submittingEditRef.current) return;
       if (!initialData?.id) {
         setError("ID rekaman tidak ditemukan untuk mode edit.");
         return;
@@ -414,6 +420,7 @@ export function ProtestFormModal({
         setError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
         return;
       }
+      submittingEditRef.current = true;
 
       const frozenPayload = Object.freeze({ ...payload });
       const optimisticPatch: Partial<ProtestEvent> = {
@@ -432,6 +439,7 @@ export function ProtestFormModal({
           }).accepted;
 
       if (!started) {
+        submittingEditRef.current = false;
         setError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
         return;
       }

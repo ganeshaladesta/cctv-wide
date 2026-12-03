@@ -42,6 +42,7 @@ import { UnrasSinglePlayerModal } from "./unras-single-player-modal";
 import { UnrasMultiViewModal } from "./unras-multiview-modal";
 import {
   executeProtestSummarySave,
+  getFailedProtestEditDraft,
   submitProtestEditInBackground
 } from "@/lib/protest-edit-mutation";
 import {
@@ -137,6 +138,7 @@ export function ProtestDetailModal({
     syncStatusText: string;
     kodeUnras?: string;
     variant?: "success" | "saving" | "error";
+    onRetry?: () => void;
   } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -543,6 +545,16 @@ export function ProtestDetailModal({
                 {toastVariant === "success" && <Clock className="w-3 h-3 animate-pulse" />}
                 <span>{saveToast.syncStatusText}</span>
               </div>
+              {saveToast.onRetry && (
+                <button
+                  type="button"
+                  data-testid="unras-toast-retry-btn"
+                  onClick={saveToast.onRetry}
+                  className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-[10px] font-semibold text-rose-100 transition-colors cursor-pointer"
+                >
+                  Buka Draft &amp; Coba Lagi
+                </button>
+              )}
             </div>
           </div>,
           document.body
@@ -898,17 +910,32 @@ export function ProtestDetailModal({
           {/* Inline Save Error Alert (keeps modal open and preserves operator input) */}
           {saveError && (
             <div className="mx-5 mt-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                <span>{saveError}</span>
+                <span className="truncate">{saveError}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setSaveError(null)}
-                className="text-rose-400 hover:text-white p-1"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {protestId && getFailedProtestEditDraft(protestId) && (
+                  <button
+                    type="button"
+                    data-testid="unras-retry-draft-btn"
+                    onClick={() => {
+                      setSaveError(null);
+                      setIsEditModalOpen(true);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-[11px] font-semibold text-rose-100 transition-colors cursor-pointer"
+                  >
+                    Buka Draft &amp; Coba Lagi
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSaveError(null)}
+                  className="text-rose-400 hover:text-white p-1"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -1984,6 +2011,16 @@ export function ProtestDetailModal({
           }}
           onBackgroundSave={(targetId, payload, optimisticPatch) => {
             const previousEvent = eventData;
+            const targetSeq = detailSeqRef.current;
+            const isStillViewingTarget = () =>
+              !isStaleProtestContext({
+                mounted: mountedRef.current,
+                requestSeq: targetSeq,
+                currentSeq: detailSeqRef.current,
+                requestProtestId: targetId,
+                currentProtestId: activeProtestIdRef.current
+              });
+
             const { accepted } = submitProtestEditInBackground({
               protestId: targetId,
               payload,
@@ -1991,30 +2028,74 @@ export function ProtestDetailModal({
               userRole: "operator",
               onOptimistic: () => {
                 setSaveError(null);
-                setEventData((prev) => (prev ? { ...prev, ...optimisticPatch } : prev));
+                if (isStillViewingTarget()) {
+                  setEventData((prev) => (prev ? { ...prev, ...optimisticPatch } : prev));
+                }
                 setSaveToast({
                   variant: "saving",
-                  title: "Menyimpan perubahan...",
+                  title: "Menyimpan perubahan data UNRAS...",
                   syncStatusText: "Memproses pembaruan di latar belakang",
                   kodeUnras: previousEvent?.kode_unras || ""
                 });
               },
               onSuccess: (updated, outboundSync) => {
-                setEventData(updated);
-                handleDurableSaveAccepted(updated, outboundSync || { status: "pending" });
+                if (isStillViewingTarget()) {
+                  setEventData(updated);
+                  setEditorialText(updated.editorial_final || updated.editorial_draft || "");
+                  setSummaryText(updated.situation_summary || "");
+                  setActualCrowd(
+                    updated.actual_crowd_size !== null && updated.actual_crowd_size !== undefined
+                      ? String(updated.actual_crowd_size)
+                      : ""
+                  );
+                  setLatInput(
+                    updated.validated_lat !== null && updated.validated_lat !== undefined
+                      ? String(updated.validated_lat)
+                      : ""
+                  );
+                  setLngInput(
+                    updated.validated_lng !== null && updated.validated_lng !== undefined
+                      ? String(updated.validated_lng)
+                      : ""
+                  );
+                  setSyncInfo((prev) => ({
+                    status: (outboundSync?.status as OutboundSyncInfo["status"]) || "pending",
+                    attempts: outboundSync?.attempts ?? 0,
+                    max_attempts: 5,
+                    last_error: null,
+                    processed_at: null,
+                    last_outbound_synced_at: prev?.last_outbound_synced_at || null,
+                    job_id: outboundSync?.job_id || null
+                  }));
+                }
+
+                setSaveToast({
+                  variant: "success",
+                  title: "Perubahan data UNRAS berhasil disimpan",
+                  syncStatusText: "Menunggu sinkronisasi Excel",
+                  kodeUnras: updated.kode_unras || previousEvent?.kode_unras || ""
+                });
+                setTimeout(() => setSaveToast(null), 4500);
+                notifyUpdated();
               },
               onError: (errMsg) => {
-                if (previousEvent) {
+                if (isStillViewingTarget() && previousEvent) {
                   setEventData(previousEvent);
                 }
-                setSaveError(errMsg);
+                if (isStillViewingTarget()) {
+                  setSaveError(errMsg);
+                }
                 setSaveToast({
                   variant: "error",
                   title: "Gagal menyimpan perubahan",
                   syncStatusText: errMsg,
-                  kodeUnras: previousEvent?.kode_unras || ""
+                  kodeUnras: previousEvent?.kode_unras || "",
+                  onRetry: () => {
+                    setSaveToast(null);
+                    setIsEditModalOpen(true);
+                  }
                 });
-                setTimeout(() => setSaveToast(null), 6000);
+                setTimeout(() => setSaveToast(null), 8000);
               }
             });
             return accepted;

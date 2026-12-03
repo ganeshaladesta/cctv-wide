@@ -17,6 +17,7 @@ import {
   mapAnalyticsApiError
 } from "../src/lib/analytics-ui.ts";
 import { computeAnalyticsAggregation } from "../src/lib/analytics-service.ts";
+import { buildSmoothMonotoneSvgPath } from "../src/components/analytics/analytics-charts.tsx";
 
 enableSafeLocalTestMode("analytics-ui");
 
@@ -111,10 +112,7 @@ test("4. Analytics UI components use Phase 2C APIs, AbortController, exact FormD
     path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
     "utf8"
   );
-  assert.doesNotMatch(
-    chartsSrc,
-    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
-  );
+  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas/);
 
   assert.match(dashboardSrc, /new AbortController\(\)/);
   assert.match(dashboardSrc, /canImportAnalytics\(userRole\)/);
@@ -234,10 +232,7 @@ test("7. MobileNavigation exposes unified global navigation and Keluar", () => {
     path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
     "utf8"
   );
-  assert.doesNotMatch(
-    chartsSrc,
-    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
-  );
+  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas/);
   // Unified MobileNavigation renders mobile-nav-analytics once
   const analyticsMatches = brandingSrc.match(/data-testid="mobile-nav-analytics"/g) ?? [];
   assert.equal(analyticsMatches.length, 1);
@@ -265,10 +260,7 @@ test("8. Desktop global header preserves exact 1-6 order, breadcrumbs, and Comma
     path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
     "utf8"
   );
-  assert.doesNotMatch(
-    chartsSrc,
-    /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/
-  );
+  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas/);
   const ccSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/components/command-center.tsx"),
     "utf8"
@@ -503,12 +495,53 @@ test("11. MonthlyTrendChart and HorizontalBarList animate once via IntersectionO
   assert.match(chartsSrc, /820ms cubic-bezier/);
   assert.match(chartsSrc, /prefersReducedMotion[\s\S]*?"none"/);
   assert.match(chartsSrc, /item\.value <= 0\s*\?\s*0/);
-  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas|Kejadian Unik:|Baris Aliansi:|Butir Isu:|onMouseEnter/);
+  assert.doesNotMatch(chartsSrc, /Puncak Aktivitas/);
 
   // Dashboard uses HorizontalBarList for both Alliance & Issue distributions
   assert.match(dashboardSrc, /testId="alliance-distribution-chart"/);
   assert.match(dashboardSrc, /testId="issue-distribution-chart"/);
   assert.match(dashboardSrc, /Jumlah detail isu, bukan jumlah kejadian unik/);
+});
+
+test("12. WFChartsLite-inspired Bar/Line switcher, smooth SVG line path, floating tooltip, and mobile responsiveness", () => {
+  const chartsSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-charts.tsx"),
+    "utf8"
+  );
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/analytics/analytics-dashboard.tsx"),
+    "utf8"
+  );
+
+  // Switcher in dashboard header defaults to "bar" and toggles to "line"
+  assert.match(dashboardSrc, /useState<TrendChartType>\("bar"\)/);
+  assert.match(dashboardSrc, /data-testid="trend-chart-switcher"/);
+  assert.match(dashboardSrc, /data-testid=\{`trend-chart-btn-\$\{opt\.key\}`\}/);
+  assert.match(dashboardSrc, /key:\s*"bar",\s*label:\s*"Bar"/);
+  assert.match(dashboardSrc, /key:\s*"line",\s*label:\s*"Line"/);
+  assert.match(dashboardSrc, /chartType=\{trendChartType\}/);
+
+  // Charts support both Bar & Line modes with floating tooltip, reduced-motion, and no horizontal overflow
+  assert.match(chartsSrc, /chartType === "bar"/);
+  assert.match(chartsSrc, /chartType === "line"/);
+  assert.match(chartsSrc, /role="tooltip"/);
+  assert.match(chartsSrc, /data-testid="trend-chart-tooltip"/);
+  assert.match(chartsSrc, /Kejadian UNRAS:/);
+  assert.match(chartsSrc, /Keterlibatan Aliansi:/);
+  assert.match(chartsSrc, /Butir Isu:/);
+  assert.doesNotMatch(chartsSrc, /min-w-\[540px\]/);
+
+  // Smooth monotone SVG path helper handles 12 months including zero-value months without NaN
+  const svgPath = buildSmoothMonotoneSvgPath([
+    { x: 40, y: 180 },
+    { x: 90, y: 190 }, // zero-value baseline
+    { x: 140, y: 190 },
+    { x: 190, y: 60 },
+    { x: 240, y: 120 }
+  ]);
+  assert.ok(svgPath.startsWith("M 40.00 180.00 C "));
+  assert.ok(!svgPath.includes("NaN"));
+  assert.equal(buildSmoothMonotoneSvgPath([]), "");
 });
 
 

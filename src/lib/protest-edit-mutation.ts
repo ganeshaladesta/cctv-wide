@@ -62,6 +62,7 @@ export function submitProtestEditInBackground(params: SubmitProtestEditParams): 
           "Content-Type": "application/json",
           "x-scc-user-role": userRole
         },
+        credentials: "same-origin",
         body: frozenPayload
       });
 
