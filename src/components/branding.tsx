@@ -851,3 +851,15 @@ export function AppFooter() {
     </footer>
   );
 }
+
+/**
+ * Route-aware global footer rendered in RootLayout for all authenticated pages,
+ * excluding standalone auth/error views (/login, /access-denied).
+ */
+export function GlobalAppFooter() {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/login") || pathname?.startsWith("/access-denied")) {
+    return null;
+  }
+  return <AppFooter />;
+}

@@ -4,6 +4,7 @@ import "./globals.css";
 import { APP_CONFIG } from "@/lib/branding";
 import { MotionProvider, LoadingOverlay } from "@/components/motion-ui";
 import { CodexRevealBackground } from "@/components/codex-reveal-background";
+import { GlobalAppFooter } from "@/components/branding";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -92,6 +93,7 @@ export default function RootLayout({
           <LoadingOverlay durationMs={5000} />
           <div className="min-h-screen flex flex-col">
             {children}
+            <GlobalAppFooter />
           </div>
         </MotionProvider>
       </body>

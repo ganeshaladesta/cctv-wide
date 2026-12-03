@@ -36,7 +36,6 @@ import {
 import { APP_CONFIG } from "@/lib/branding";
 import {
   ResponsiveHeader,
-  AppFooter,
   DashboardTab
 } from "@/components/branding";
 import {
@@ -1043,7 +1042,7 @@ export default function CommandCenter({
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
+    <div className="flex-1 w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
       {/* Breathing Navbar */}
       <ResponsiveHeader
         activeTab={activeTab}
@@ -1588,9 +1587,6 @@ export default function CommandCenter({
         onSelectCameraToPlay={handleSelectCameraToPlay}
         onOpenDedicatedMultiView={handleOpenDedicatedMultiView}
       />
-
-      {/* Breathing Footer */}
-      <AppFooter />
     </div>
   );
 }

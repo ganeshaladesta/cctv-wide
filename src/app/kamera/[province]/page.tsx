@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Shield, ExternalLink } from "lucide-react";
 import { getDataStore } from "@/lib/data-store";
-import { ResponsiveHeader, AppFooter } from "@/components/branding";
+import { ResponsiveHeader } from "@/components/branding";
 import { FavoritesButton, ProgramsCard } from "@/components/motion-ui";
 
 export default async function ProvinceDirectoryPage(props: {
@@ -28,7 +28,7 @@ export default async function ProvinceDirectoryPage(props: {
     .slice(0, 120);
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
+    <div className="flex-1 w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
       <ResponsiveHeader
         breadcrumbs={[
           { label: "Direktori 38 Provinsi", href: "/kamera" },
@@ -150,8 +150,6 @@ export default async function ProvinceDirectoryPage(props: {
           </div>
         </div>
       </main>
-
-      <AppFooter />
     </div>
   );
 }

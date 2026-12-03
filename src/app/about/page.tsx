@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Shield, Globe2, Video, Eye, CheckCircle2 } from "lucide-react";
 import { APP_CONFIG } from "@/lib/branding";
-import { ResponsiveHeader, AppFooter } from "@/components/branding";
+import { ResponsiveHeader } from "@/components/branding";
 import { EagleEyesLogo, ProgramsCard } from "@/components/motion-ui";
 import { getDataStore } from "@/lib/data-store";
 
@@ -11,7 +11,7 @@ export default function AboutPage() {
   const stats = store.getStats();
 
   return (
-    <div className="min-h-screen bg-transparent text-[#F3F6FB] flex flex-col">
+    <div className="flex-1 bg-transparent text-[#F3F6FB] flex flex-col">
       <ResponsiveHeader breadcrumbs={[{ label: "Tentang Sistem" }]} />
 
       <main className="relative z-[1] flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 lg:px-6 py-6 sm:py-10 space-y-6">
@@ -101,8 +101,6 @@ export default function AboutPage() {
           </div>
         </div>
       </main>
-
-      <AppFooter />
     </div>
   );
 }

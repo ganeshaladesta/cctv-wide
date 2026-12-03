@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ChevronRight, Globe2, Building2 } from "lucide-react";
 import { getDataStore } from "@/lib/data-store";
-import { ResponsiveHeader, AppFooter } from "@/components/branding";
+import { ResponsiveHeader } from "@/components/branding";
 import { ProgramsCard } from "@/components/motion-ui";
 
 export default function DirectoryRootPage() {
@@ -11,7 +11,7 @@ export default function DirectoryRootPage() {
   const stats = store.getStats();
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
+    <div className="flex-1 w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
       <ResponsiveHeader
         breadcrumbs={[{ label: "Direktori 38 Provinsi" }]}
       />
@@ -78,8 +78,6 @@ export default function DirectoryRootPage() {
           ))}
         </div>
       </main>
-
-      <AppFooter />
     </div>
   );
 }
