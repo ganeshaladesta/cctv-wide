@@ -106,12 +106,12 @@ export default function Loading() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start xl:items-stretch">
           <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
             {/* Map Card Skeleton */}
-            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 flex flex-col gap-3 xl:flex-1">
+            <div className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-3.5 flex flex-col gap-2.5 xl:flex-1">
               <div className="flex items-center justify-between">
                 <div className="h-8 w-56 rounded bg-slate-800/75 animate-pulse" />
                 <div className="h-7 w-36 rounded-lg bg-slate-800/75 animate-pulse" />
               </div>
-              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[268px] sm:h-[300px] xl:h-[clamp(300px,37.5dvh,408px)] animate-pulse" />
+              <div className="rounded-xl border border-sky-500/20 bg-[#0a1324] h-[244px] sm:h-[272px] xl:h-[clamp(272px,34dvh,368px)] animate-pulse" />
             </div>
 
             {/* CCTV Monitoring Card Skeleton */}

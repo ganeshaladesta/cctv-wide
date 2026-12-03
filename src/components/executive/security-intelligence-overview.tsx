@@ -434,7 +434,7 @@ export function SecurityIntelligenceOverview({
         {/* Left 8 Columns: Live Situational Map + Live CCTV Monitoring */}
         <div className="xl:col-span-8 flex flex-col gap-4 min-w-0">
           {/* LIVE SITUATIONAL MAP */}
-          <div className="rounded-2xl ee-tech-panel p-4 flex flex-col gap-3 xl:flex-1 xl:min-h-0">
+          <div className="rounded-2xl ee-tech-panel p-3.5 flex flex-col gap-2.5 xl:flex-1 xl:min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
                 <Compass className="w-4 h-4 text-sky-400 shrink-0" />
@@ -458,7 +458,7 @@ export function SecurityIntelligenceOverview({
               </button>
             </div>
 
-            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[268px] sm:h-[300px] xl:h-[clamp(300px,37.5dvh,408px)] xl:flex-1 xl:min-h-[clamp(300px,37.5dvh,408px)]">
+            <div className="rounded-xl overflow-hidden border border-sky-500/20 h-[244px] sm:h-[272px] xl:h-[clamp(272px,34dvh,368px)] xl:flex-1 xl:min-h-[clamp(272px,34dvh,368px)]">
               {mapElement}
             </div>
           </div>
