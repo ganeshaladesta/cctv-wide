@@ -33,6 +33,7 @@ import {
   MonthlyTrendChart,
   type TrendChartType
 } from "@/components/analytics/analytics-charts";
+import { TechPageTransition } from "@/components/ui/tech-panel";
 import { IssueStepProgress } from "@/components/analytics/issue-step-progress";
 import {
   AnalyticsApiError,
@@ -269,7 +270,7 @@ export function AnalyticsDashboard() {
       (g?.totals.total_issue_details ?? 0) > 0);
 
   return (
-    <div className="space-y-4">
+    <TechPageTransition className="space-y-4">
       {/* A. Report Header */}
       <div className="rounded-2xl border border-sky-500/25 bg-gradient-to-r from-[#091326] via-[#0b1830] to-[#0d203d] px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-[0_8px_30px_rgba(2,12,27,0.5)]">
         <div className="min-w-0 space-y-1">
@@ -673,6 +674,6 @@ export function AnalyticsDashboard() {
           </div>
         </>
       )}
-    </div>
+    </TechPageTransition>
   );
 }

@@ -971,7 +971,7 @@ export default function CommandCenter({
 
       {/* Command Center Workspace Tab Switcher */}
       <div className="px-2.5 sm:px-4 lg:px-6 pt-2">
-        <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-white/[0.03] border border-[var(--border-subtle)] p-1">
+        <div className="max-w-[1600px] mx-auto flex items-center gap-1.5 overflow-x-auto rounded-xl bg-[#060f1f]/80 border border-sky-500/20 p-1">
           {[
             { tab: "map" as const, label: "Peta Interaktif" },
             { tab: "protests" as const, label: "Unjuk Rasa" },
@@ -989,8 +989,8 @@ export default function CommandCenter({
                 onClick={() => setActiveTab(item.tab)}
                 className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   isActive
-                    ? "text-white bg-[#3B82F6]/20 border border-[#3B82F6]/45"
-                    : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.05]"
+                    ? "text-cyan-200 bg-sky-500/15 border border-sky-400/45 shadow-[0_0_14px_-6px_rgba(56,189,248,0.45)]"
+                    : "text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-sky-500/[0.07] border border-transparent"
                 }`}
               >
                 {item.label}
