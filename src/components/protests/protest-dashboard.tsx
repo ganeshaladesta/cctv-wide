@@ -709,7 +709,7 @@ export function ProtestDashboard({
         };
 
         return (
-          <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)] space-y-3">
+          <div className="p-4 rounded-2xl ee-tech-panel space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2">
                 <RefreshCw className={`w-4 h-4 text-emerald-400 ${syncLoading ? "animate-spin" : ""}`} />
@@ -838,11 +838,11 @@ export function ProtestDashboard({
       })()}
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-[#0D121B] border border-[var(--border-default)] space-y-3">
+      <div className="p-4 rounded-2xl ee-tech-panel space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           {/* Search Bar */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#98A4B8] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Cari isu tuntutan, lokasi, organisasi, atau kode unras..."
@@ -851,20 +851,20 @@ export function ProtestDashboard({
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              className="w-full bg-[#161C2B] border border-[var(--border-default)] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-blue-500"
+              className="w-full ee-input rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500"
             />
           </div>
 
           {/* Urgency Filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#98A4B8] font-medium whitespace-nowrap">Urgensi:</span>
+            <span className="text-xs text-slate-300 font-medium whitespace-nowrap">Urgensi:</span>
             <select
               value={urgencyFilter}
               onChange={(e) => {
                 setUrgencyFilter(e.target.value);
                 setPage(1);
               }}
-              className="bg-[#161C2B] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+              className="ee-input rounded-lg px-3 py-2 text-xs text-white"
             >
               <option value="all">Semua Urgensi</option>
               <option value="critical">Kritis (Critical)</option>
@@ -876,14 +876,14 @@ export function ProtestDashboard({
 
           {/* Coordinates Filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#98A4B8] font-medium whitespace-nowrap">Peta:</span>
+            <span className="text-xs text-slate-300 font-medium whitespace-nowrap">Peta:</span>
             <select
               value={hasCoordsFilter}
               onChange={(e) => {
                 setHasCoordsFilter(e.target.value);
                 setPage(1);
               }}
-              className="bg-[#161C2B] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+              className="ee-input rounded-lg px-3 py-2 text-xs text-white"
             >
               <option value="all">Semua Data</option>
               <option value="true">Hanya Terpetakan (GPS)</option>
@@ -903,7 +903,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === "active"
                 ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             Aktif (Ongoing, Scheduled, Monitoring)
@@ -918,7 +918,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               statusFilter === "ongoing"
                 ? "bg-red-600 text-white shadow-md shadow-red-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
@@ -934,7 +934,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               statusFilter === "scheduled"
                 ? "bg-amber-600 text-white shadow-md shadow-amber-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             <span>Belum Berlangsung</span>
@@ -949,7 +949,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === "monitoring"
                 ? "bg-purple-600 text-white shadow-md shadow-purple-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             Dalam Pemantauan
@@ -964,7 +964,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               statusFilter === "completed"
                 ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             <span>Selesai (Arsip)</span>
@@ -984,7 +984,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === "cancelled"
                 ? "bg-slate-600 text-white shadow-md shadow-slate-500/20"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             Dibatalkan
@@ -1000,7 +1000,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               statusFilter === "all" && locationValidationFilter === "all"
                 ? "bg-slate-700 text-white"
-                : "bg-[#111622] text-[#98A4B8] hover:text-white"
+                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
             }`}
           >
             Semua Status
@@ -1019,7 +1019,7 @@ export function ProtestDashboard({
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               locationValidationFilter === "pending_validation"
                 ? "bg-purple-600 text-white shadow-md shadow-purple-500/20"
-                : "bg-[#111622] text-purple-400 hover:text-purple-300 border border-purple-500/20"
+                : "bg-slate-900/80 text-purple-300 hover:text-purple-200 border border-purple-500/25"
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -1034,7 +1034,7 @@ export function ProtestDashboard({
       </div>
 
       {/* Events Table / Card Feed */}
-      <div className="rounded-2xl bg-[#0D121B] border border-[var(--border-default)] overflow-hidden">
+      <div className="rounded-2xl ee-tech-panel overflow-hidden">
         {loading ? (
           <div className="py-16 text-center">
             <div className="w-8 h-8 border-2 border-blue-500 border-t-white rounded-full animate-spin mx-auto mb-3" />
@@ -1069,7 +1069,7 @@ export function ProtestDashboard({
               return (
                 <div
                   key={event.id}
-                  className="p-4 sm:p-5 hover:bg-[#111622] transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="p-4 sm:p-5 hover:bg-[#0b1830]/60 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1277,7 +1277,7 @@ export function ProtestDashboard({
                           <button
                             type="button"
                             onClick={() => handleOpenDetail(event.id)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#161C2B] hover:bg-[#1E2638] text-[#98A4B8] hover:text-white border border-[var(--border-subtle)] transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-sky-500/25 transition-colors cursor-pointer"
                           >
                             Sesuaikan di Peta
                           </button>
@@ -1292,7 +1292,7 @@ export function ProtestDashboard({
                       <button
                         type="button"
                         onClick={() => onViewOnMap(event)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#161C2B] hover:bg-[#1E2638] text-blue-400 border border-blue-500/30 transition-colors flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/80 hover:bg-slate-800 text-sky-300 border border-sky-500/30 transition-colors flex items-center gap-1"
                         title="Tampilkan di Peta Interaktif"
                       >
                         <MapPin className="w-3.5 h-3.5" />
@@ -1303,7 +1303,7 @@ export function ProtestDashboard({
                     <button
                       type="button"
                       onClick={() => handleOpenDetail(event.id)}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition-all"
+                      className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors"
                     >
                       Buka Detail
                     </button>
@@ -1316,7 +1316,7 @@ export function ProtestDashboard({
 
         {/* Pagination Footer */}
         {totalPages > 1 && (
-          <div className="px-5 py-3 border-t border-[var(--border-subtle)] bg-[#111622] flex items-center justify-between text-xs text-[#98A4B8]">
+          <div className="px-5 py-3 border-t border-sky-500/15 bg-[#071122]/90 flex items-center justify-between text-xs text-slate-300">
             <span>
               Menampilkan {events.length} dari {totalCount} pantauan unjuk rasa
             </span>

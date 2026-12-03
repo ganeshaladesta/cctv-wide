@@ -461,7 +461,7 @@ export default function MultiViewGrid({
           assignCameraToSlot(cam);
         }
       }}
-      className="cursor-pointer text-left p-2.5 rounded-xl bg-[#111622] hover:bg-[#161C2B] border border-[var(--border-subtle)] hover:border-[var(--border-accent)] transition-colors flex items-start justify-between gap-2"
+      className="cursor-pointer text-left p-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-sky-500/20 hover:border-sky-400/50 transition-colors flex items-start justify-between gap-2"
     >
       <div className="min-w-0">
         <p className="text-xs font-semibold text-[#F3F6FB] truncate">
@@ -635,19 +635,19 @@ export default function MultiViewGrid({
             transition={SPRINGS.modal}
             style={{ zIndex: 1000 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-[1000] w-full max-w-2xl rounded-2xl bg-[#090C12] border border-[var(--border-default)] shadow-[var(--shadow-elevated)] overflow-hidden flex flex-col max-h-[84dvh]"
+            className="relative z-[1000] w-full max-w-2xl rounded-2xl bg-[#091326] border border-sky-500/25 shadow-[var(--shadow-elevated)] overflow-hidden flex flex-col max-h-[84dvh]"
           >
-            <div className="px-4 py-3 bg-[#0C1018] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+            <div className="px-4 py-3 bg-[#071122] border-b border-sky-500/20 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Tv className="w-4 h-4 text-[#60A5FA] shrink-0" />
-                <h3 className="text-sm font-bold text-[#F3F6FB] truncate">
+                <Tv className="w-4 h-4 text-sky-400 shrink-0" />
+                <h3 className="text-sm font-bold text-white truncate">
                   Pilih Kamera untuk Slot #{pickerSlot + 1}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPickerSlot(null)}
-                className="text-xs text-[#E2E8F0] hover:text-white px-2.5 py-1 rounded-lg bg-[#161C2B] hover:bg-[#1C2436] border border-[var(--border-subtle)] transition-colors"
+                className="text-xs text-slate-200 hover:text-white px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-sky-500/25 transition-colors"
               >
                 Tutup
               </button>
@@ -838,8 +838,8 @@ export default function MultiViewGrid({
               onClick={() => setLayoutSize(opt.size)}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                 layoutSize === opt.size
-                  ? "bg-[#3B82F6] border-[#3B82F6] text-white"
-                  : "bg-[#0C1018] border-[var(--border-default)] text-[#98A4B8] hover:text-white hover:border-[var(--border-strong)]"
+                  ? "bg-sky-600 border-sky-500 text-white"
+                  : "bg-slate-900/80 border-sky-500/25 text-slate-300 hover:text-white hover:border-sky-400/50"
               }`}
             >
               {opt.label}
@@ -849,7 +849,7 @@ export default function MultiViewGrid({
           <button
             type="button"
             onClick={handleShareMultiView}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#161C2B] hover:bg-[#1C2436] text-xs font-medium text-[#E2E8F0] border border-[var(--border-default)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-slate-200 border border-sky-500/25 transition-colors"
           >
             {copied ? (
               <>
@@ -873,8 +873,8 @@ export default function MultiViewGrid({
             aria-pressed={isEffectiveFullscreen}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
               isEffectiveFullscreen
-                ? "bg-blue-600 hover:bg-blue-500 text-white border-blue-400/60 shadow-sm shadow-blue-500/20"
-                : "bg-[#161C2B] hover:bg-[#1C2436] text-[#E2E8F0] hover:text-white border-[var(--border-default)]"
+                ? "bg-sky-600 hover:bg-sky-500 text-white border-sky-400/60"
+                : "bg-slate-900/80 hover:bg-slate-800 text-slate-200 hover:text-white border-sky-500/25"
             }`}
           >
             {isEffectiveFullscreen ? (
@@ -994,7 +994,7 @@ export default function MultiViewGrid({
           >
             {cam ? (
               <>
-                <div className="px-2.5 py-1.5 bg-[#090C12] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">
+                <div className="px-2.5 py-1.5 bg-[#091326] border-b border-sky-500/20 flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#98A4B8] shrink-0">
                       Slot #{idx + 1}
@@ -1017,14 +1017,14 @@ export default function MultiViewGrid({
                         }
                         onSelectDetail(cam);
                       }}
-                      className="px-2 py-0.5 rounded-md bg-[#111622] hover:bg-[#1C2436] text-[10px] font-medium text-[#E2E8F0] border border-[var(--border-default)] transition-colors"
+                      className="px-2 py-0.5 rounded-md bg-slate-900/80 hover:bg-slate-800 text-[10px] font-medium text-slate-200 border border-sky-500/25 transition-colors"
                     >
                       Detail
                     </button>
                     <button
                       type="button"
                       onClick={() => openPickerForSlot(idx)}
-                      className="px-2 py-0.5 rounded-md bg-[#111622] hover:bg-[#1C2436] text-[10px] font-medium text-[#60A5FA] border border-[var(--border-default)] transition-colors"
+                      className="px-2 py-0.5 rounded-md bg-slate-900/80 hover:bg-slate-800 text-[10px] font-medium text-sky-400 border border-sky-500/25 transition-colors"
                     >
                       Ganti
                     </button>

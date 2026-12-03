@@ -340,18 +340,18 @@ export function UnrasPriorityPanel({
   return (
     <div
       data-testid="executive-priority-sidebar"
-      className="rounded-2xl ee-surface border border-[var(--border-default)] flex flex-col overflow-hidden min-w-0 h-[520px] sm:h-[600px] lg:h-[660px] shadow-xl"
+      className="rounded-2xl ee-tech-panel flex flex-col overflow-hidden min-w-0 h-[520px] sm:h-[600px] lg:h-[660px]"
     >
       {/* Top Header Mode Switcher */}
-      <div className="px-3 py-2 bg-[#0C1018] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#070A0F] border border-[var(--border-subtle)]">
+      <div className="px-3 py-2 bg-[#071122] border-b border-sky-500/20 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#050a14] border border-sky-500/20">
           <button
             type="button"
             onClick={() => setActiveSidebarTab("unras")}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeSidebarTab === "unras"
-                ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "text-[#98A4B8] hover:text-white hover:bg-white/5"
+                ? "bg-sky-600 text-white"
+                : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
@@ -977,8 +977,8 @@ export function UnrasPriorityPanel({
                       onClick={() => onToggleMultiViewCamera(cam)}
                       className={`px-2 py-1 rounded-md text-[10px] font-medium transition-colors border ${
                         multiViewIdSet.has(cam.id)
-                          ? "bg-[#3B82F6] text-white border-[#3B82F6]"
-                          : "bg-[#161C2B] text-[#98A4B8] hover:text-white border-[var(--border-subtle)]"
+                          ? "bg-sky-600 text-white border-sky-500"
+                          : "bg-slate-900/80 text-slate-300 hover:text-white border-sky-500/20"
                       }`}
                       title={
                         multiViewIdSet.has(cam.id)
@@ -995,23 +995,23 @@ export function UnrasPriorityPanel({
           </div>
 
           {/* CCTV Pagination */}
-          <div className="px-3.5 py-2.5 bg-[#0C1018] border-t border-[var(--border-subtle)] flex items-center justify-between text-xs shrink-0">
+          <div className="px-3.5 py-2.5 bg-[#071122] border-t border-sky-500/20 flex items-center justify-between text-xs shrink-0">
             <button
               type="button"
               disabled={page <= 1}
               onClick={() => onPageChange?.(page - 1)}
-              className="px-2.5 py-1 rounded-lg bg-[#161C2B] hover:bg-[#1C2436] disabled:opacity-40 text-[#E2E8F0] border border-[var(--border-subtle)] transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-sky-500/25 transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="text-[11px] text-[#98A4B8] font-mono tabular-nums">
+            <span className="text-[11px] text-slate-300 font-mono tabular-nums">
               Halaman {page} dari {totalPages}
             </span>
             <button
               type="button"
               disabled={page >= totalPages}
               onClick={() => onPageChange?.(page + 1)}
-              className="px-2.5 py-1 rounded-lg bg-[#161C2B] hover:bg-[#1C2436] disabled:opacity-40 text-[#E2E8F0] border border-[var(--border-subtle)] transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-sky-500/25 transition-colors"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
