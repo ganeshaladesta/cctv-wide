@@ -1043,7 +1043,7 @@ export default function CommandCenter({
   ];
 
   return (
-    <div className="flex-1 w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
+    <div className="w-full max-w-full overflow-x-clip bg-transparent text-[#F3F6FB] flex flex-col">
       {/* Breathing Navbar */}
       <ResponsiveHeader
         activeTab={activeTab}
@@ -1249,7 +1249,8 @@ export default function CommandCenter({
         </>
       ) : null}
 
-      {/* Main Workspace Area */}
+      {/* Main Workspace Area (omitted on Overview which renders its own full section) */}
+      {(isUnrasRoute || activeTab !== "overview") && (
       <AppMain className="py-2.5 sm:py-3.5">
         {!isUnrasRoute && activeTab === "map" && (
           <div className="space-y-3.5 sm:space-y-4">
@@ -1541,6 +1542,7 @@ export default function CommandCenter({
           />
         )}
       </AppMain>
+      )}
 
       {/* Portaled Full Camera Detail Modal — Rendered ONLY when interaction.type === "camera-detail" */}
       <CameraDetailModal

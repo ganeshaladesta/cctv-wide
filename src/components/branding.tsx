@@ -659,7 +659,7 @@ export function AppFooter() {
   return (
     <footer
       data-testid="app-footer"
-      className="mt-auto w-full px-2.5 sm:px-4 lg:px-6 pt-6 pb-6 sm:pb-8"
+      className="w-full px-2.5 sm:px-4 lg:px-6 pt-4 pb-6 sm:pb-8"
     >
       <motion.div
         initial={prefersReducedMotion ? false : { opacity: 0.9, y: 6 }}
