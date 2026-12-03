@@ -1615,14 +1615,14 @@ export default function InteractiveMap({
       ref={wrapRef}
       data-testid="map-container"
       style={{ position: "relative", isolation: "isolate", zIndex: 0 }}
-      className={`map-container relative z-0 w-full h-full min-h-[260px] bg-[#07090D] rounded-2xl overflow-hidden border border-[var(--border-default)] shadow-[var(--shadow-card)] ${
+      className={`map-container relative z-0 w-full h-full min-h-[200px] bg-[#07090D] rounded-2xl overflow-hidden border border-[var(--border-default)] shadow-[var(--shadow-card)] ${
         darkFilter ? "osm-dark-tiles" : ""
       }`}
     >
       {/* Map Canvas (no isolated stacking context on .leaflet-container so popupPane z-50 interleaves above controls z-25..35) */}
       <div
         ref={mapContainerRef}
-        className="w-full h-full min-h-[260px]"
+        className="w-full h-full min-h-[200px]"
       />
 
       {/* Responsive Collapsible Map Control Panel (Layer 3: z-index: 25 inside isolated map container, below UNRAS detail card at z-index: 50) */}
