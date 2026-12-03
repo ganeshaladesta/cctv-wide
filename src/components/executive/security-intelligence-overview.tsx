@@ -181,8 +181,9 @@ export function SecurityIntelligenceOverview({
   return (
     <section
       data-testid="security-intelligence-overview"
-      className="px-2.5 sm:px-4 lg:px-6 py-3 space-y-4 max-w-[1600px] mx-auto w-full"
+      className="w-full px-2.5 sm:px-4 lg:px-6 py-3"
     >
+      <div className="max-w-[1600px] w-full mx-auto space-y-4">
       {/* Top Overview Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-3">
@@ -781,6 +782,7 @@ export function SecurityIntelligenceOverview({
             </div>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );
