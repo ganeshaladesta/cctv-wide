@@ -68,9 +68,9 @@ export default function Loading() {
           </div>
         </div>
 
-        {/* 4 Primary UNRAS KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((i) => (
+        {/* 5 Primary UNRAS KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          {[0, 1, 2, 3, 4].map((i) => (
             <div
               key={i}
               className="rounded-2xl border border-sky-500/20 bg-[#071122]/85 p-4 space-y-3"

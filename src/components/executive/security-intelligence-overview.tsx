@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BarChart3,
   Calendar,
+  CheckCircle2,
   Compass,
   Heart,
   Layers,
@@ -290,7 +291,7 @@ export function SecurityIntelligenceOverview({
       </div>
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 ${isCompactFullscreen ? "gap-2" : "gap-3"}`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 ${isCompactFullscreen ? "gap-2" : "gap-3"}`}>
         {/* KPI 1: TOTAL KEGIATAN UNRAS */}
         <ProgramsCard
           index={0}
@@ -404,9 +405,44 @@ export function SecurityIntelligenceOverview({
           </div>
         </ProgramsCard>
 
-        {/* KPI 4: ESTIMASI MASSA */}
+        {/* KPI 4: UNRAS SELESAI */}
         <ProgramsCard
           index={3}
+          enableShimmer
+          onClick={() => onSelectTab("protests")}
+          className={`rounded-2xl ee-tech-panel border-emerald-500/30 ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer hover:border-emerald-400/60 transition-all`}
+        >
+          <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+            <span>UNRAS SELESAI</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          </div>
+          <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
+            <div className="min-w-0">
+              {isInitialUnrasLoading ? (
+                <>
+                  <div className="h-[26px] w-14 rounded bg-slate-800/85 animate-pulse" />
+                  <div className="mt-1 h-[15px] w-36 rounded bg-slate-800/60 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className={`${isCompactFullscreen ? "text-2xl" : "text-3xl"} font-extrabold font-mono tabular-nums text-emerald-300 leading-none`}>
+                    {completedCount}
+                  </p>
+                  <p className="mt-1 text-[11px] font-mono text-slate-300 truncate">
+                    Kegiatan telah selesai
+                  </p>
+                </>
+              )}
+            </div>
+            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 shrink-0">
+              SELESAI
+            </span>
+          </div>
+        </ProgramsCard>
+
+        {/* KPI 5: ESTIMASI MASSA */}
+        <ProgramsCard
+          index={4}
           enableShimmer
           onClick={() => onSelectTab("protests")}
           className={`rounded-2xl ee-tech-panel border-cyan-500/30 ${isCompactFullscreen ? "p-2.5" : "p-3.5"} cursor-pointer hover:border-cyan-400/60 transition-all`}
