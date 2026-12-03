@@ -893,17 +893,17 @@ export function ProtestDashboard({
         </div>
 
         {/* Status Category Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-[var(--border-subtle)]">
+        <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[var(--border-subtle)]">
           <button
             type="button"
             onClick={() => {
               setStatusFilter("active");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center justify-center h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "active"
-                ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-blue-600 border-transparent text-white shadow-md shadow-blue-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             Aktif (Ongoing, Scheduled, Monitoring)
@@ -915,14 +915,14 @@ export function ProtestDashboard({
               setStatusFilter("ongoing");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "ongoing"
-                ? "bg-red-600 text-white shadow-md shadow-red-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-red-600 border-transparent text-white shadow-md shadow-red-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
-            Sedang Berlangsung
+            <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
+            <span>Sedang Berlangsung</span>
           </button>
 
           <button
@@ -931,10 +931,10 @@ export function ProtestDashboard({
               setStatusFilter("scheduled");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "scheduled"
-                ? "bg-amber-600 text-white shadow-md shadow-amber-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-amber-600 border-transparent text-white shadow-md shadow-amber-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             <span>Belum Berlangsung</span>
@@ -946,10 +946,10 @@ export function ProtestDashboard({
               setStatusFilter("monitoring");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center justify-center h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "monitoring"
-                ? "bg-purple-600 text-white shadow-md shadow-purple-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-purple-600 border-transparent text-white shadow-md shadow-purple-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             Dalam Pemantauan
@@ -961,15 +961,15 @@ export function ProtestDashboard({
               setStatusFilter("completed");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "completed"
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-emerald-600 border-transparent text-white shadow-md shadow-emerald-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             <span>Selesai (Arsip)</span>
             {statusFilter === "completed" && totalCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-400/25 text-white font-bold">
+              <span className="inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none bg-emerald-400/25 text-white font-bold">
                 {totalCount}
               </span>
             )}
@@ -981,10 +981,10 @@ export function ProtestDashboard({
               setStatusFilter("cancelled");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center justify-center h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "cancelled"
-                ? "bg-slate-600 text-white shadow-md shadow-slate-500/20"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-slate-600 border-transparent text-white shadow-md shadow-slate-500/20"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             Dibatalkan
@@ -997,16 +997,16 @@ export function ProtestDashboard({
               setLocationValidationFilter("all");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center justify-center h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               statusFilter === "all" && locationValidationFilter === "all"
-                ? "bg-slate-700 text-white"
-                : "bg-slate-900/80 text-slate-300 hover:text-white border border-sky-500/15"
+                ? "bg-slate-700 border-transparent text-white"
+                : "bg-slate-900/80 border-sky-500/15 text-slate-300 hover:text-white"
             }`}
           >
             Semua Status
           </button>
 
-          <div className="w-[1px] h-5 bg-white/10 mx-1 shrink-0" />
+          <div className="w-px h-5 bg-white/10 mx-0.5 shrink-0" aria-hidden="true" />
 
           {/* Location Validation Review Tab */}
           <button
@@ -1016,16 +1016,16 @@ export function ProtestDashboard({
               setStatusFilter("all");
               setPage(1);
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+            className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold leading-none whitespace-nowrap shrink-0 transition-colors ${
               locationValidationFilter === "pending_validation"
-                ? "bg-purple-600 text-white shadow-md shadow-purple-500/20"
-                : "bg-slate-900/80 text-purple-300 hover:text-purple-200 border border-purple-500/25"
+                ? "bg-purple-600 border-transparent text-white shadow-md shadow-purple-500/20"
+                : "bg-slate-900/80 border-purple-500/25 text-purple-300 hover:text-purple-200"
             }`}
           >
-            <MapPin className="w-3.5 h-3.5" />
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
             <span>Verifikasi Lokasi</span>
             {Boolean(stats?.pending_validation_count) && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-purple-400/25 text-white font-bold">
+              <span className="inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none bg-purple-400/25 text-white font-bold">
                 {stats?.pending_validation_count}
               </span>
             )}
