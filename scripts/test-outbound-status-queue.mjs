@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { resolveOutboundIdUnras } from "../src/lib/unras-outbound-sync.ts";
 import { enqueueOutboundSync } from "../src/lib/unras-outbound-queue.ts";
+import { classifyCandidate } from "../src/lib/unras-identity-registry.ts";
 
 function makeEvent(overrides = {}) {
   return {
@@ -75,4 +76,34 @@ test("4. status route preserves status update and exposes skipped outbound_sync 
   assert.match(modalSrc, /isSyncSkipped/);
   assert.match(modalSrc, /variant:\s*"warning"/);
   assert.match(modalSrc, /Status tersimpan, sinkronisasi Excel dilewati/);
+});
+
+test("5. classifyCandidate recognizes orphan empty-kode_unras record via fallback_id_kejadian when ID UNRAS is filled later", () => {
+  const existing = [
+    {
+      id: "eef107c7-c0e7-48e5-a88f-f91414936075",
+      id_kejadian: "KEJ-20261203-EBF8A1F82822FFC2",
+      kode_unras: "",
+      tanggal: "2026-12-03",
+      lokasi: "Silang Selatan Monas/Seberang Gd. Danareksa",
+      organisasi_kelompok: "Koalisi Masyarakat Peduli Makan Bergizi Gratis",
+      isu_tuntutan: "Copot Sudaryono dari Kepala BGN",
+      created_at: "2026-12-03T00:49:17.61Z"
+    }
+  ];
+  const res = classifyCandidate(
+    {
+      id_kejadian: "KEJ-20261203-U1696",
+      kode_unras: "U1696",
+      tanggal: "2026-12-03",
+      lokasi: "Silang Selatan Monas/Seberang Gd. Danareksa",
+      organisasi_kelompok: "Koalisi Masyarakat Peduli Makan Bergizi Gratis",
+      isu_tuntutan: "Copot Sudaryono dari Kepala BGN",
+      fallback_id_kejadian: "KEJ-20261203-EBF8A1F82822FFC2"
+    },
+    new Map(),
+    existing
+  );
+  assert.equal(res.action, "EXISTING");
+  assert.equal(res.canonicalId, "KEJ-20261203-EBF8A1F82822FFC2");
 });

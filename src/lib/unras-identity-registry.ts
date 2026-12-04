@@ -200,6 +200,7 @@ export function classifyCandidate(
     lokasi: string;
     organisasi_kelompok?: string | null;
     isu_tuntutan: string;
+    fallback_id_kejadian?: string | null;
   },
   existingRegistryKeys: Map<string, string>, // identity_key -> canonical_id
   existingProtestsOnDate: ExistingProtestComparisonItem[]
@@ -300,6 +301,23 @@ export function classifyCandidate(
         reason: `id_kejadian '${candidate.id_kejadian}' identik dengan rekor yang sudah tersimpan di database`,
         fingerprints
       };
+    }
+  }
+
+  // 3. Backfill Recognition: if Excel ID UNRAS was filled in later, match an existing
+  // same-date orphan record that previously entered with empty kode_unras and deterministic fallback ID
+  if (cleanKode && candidate.fallback_id_kejadian) {
+    for (const existing of existingProtestsOnDate) {
+      const existingHasNoKode = !existing.kode_unras || String(existing.kode_unras).trim() === "";
+      if (existingHasNoKode && existing.id_kejadian === candidate.fallback_id_kejadian) {
+        return {
+          action: "EXISTING",
+          confidence: "confirmed",
+          canonicalId: existing.id_kejadian,
+          reason: `Rekor lama tanpa ID UNRAS (${existing.id_kejadian}) dikenali melalui hash deterministik untuk backfill ID UNRAS '${candidate.kode_unras}'`,
+          fingerprints
+        };
+      }
     }
   }
 

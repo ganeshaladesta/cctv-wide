@@ -1077,6 +1077,12 @@ async function processSyncCore(
         idKejadian = fallbackId;
       }
 
+      if (!kodeUnras) {
+        errors.push(
+          `[Baris ${rowIndex} | ID: ${idKejadian}] Peringatan: 'ID UNRAS' kosong di sumber Excel. Rekor tetap diproses, tetapi sinkronisasi balik (outbound) ke Excel tidak akan aktif sampai ID UNRAS diisi.`
+        );
+      }
+
       const cleanKodeForLookup = kodeUnras
         ? kodeUnras.toUpperCase().replace(/[^A-Z0-9]/g, "")
         : "";
@@ -1178,6 +1184,15 @@ async function processSyncCore(
       }
       const sameDayExisting = protestsByDateCache.get(eventDateWib) || [];
 
+      const fallbackHashId = kodeUnras
+        ? generateDeterministicFallbackId(
+            eventDateWib,
+            getField(row, "LOKASI", "lokasi"),
+            getField(row, "ORGANISASI", "aliansi", "organisasi_kelompok", "organisasi"),
+            getField(row, "ISU", "tuntutan", "isu_tuntutan", "isu")
+          )
+        : null;
+
       const candidateVerdict = classifyCandidate(
         {
           id_kejadian: idKejadian,
@@ -1185,7 +1200,8 @@ async function processSyncCore(
           tanggal: eventDateWib,
           lokasi,
           organisasi_kelompok: organisasi,
-          isu_tuntutan: isu
+          isu_tuntutan: isu,
+          fallback_id_kejadian: fallbackHashId
         },
         cachedRegistryKeys,
         sameDayExisting
@@ -1193,14 +1209,34 @@ async function processSyncCore(
 
       if (candidateVerdict.action === "EXISTING") {
         if (candidateVerdict.canonicalId) {
+          const matchedExisting = sameDayExisting.find(
+            (p) => p.id_kejadian === candidateVerdict.canonicalId
+          );
+          const shouldBackfillKodeUnras = Boolean(
+            kodeUnras &&
+              matchedExisting &&
+              (!matchedExisting.kode_unras || String(matchedExisting.kode_unras).trim() === "")
+          );
+          const effectiveUpdates = shouldBackfillKodeUnras
+            ? { ...mappedUpdates, kode_unras: kodeUnras }
+            : mappedUpdates;
+
           const updateRes = await protestStore.updateProtest(
             candidateVerdict.canonicalId,
-            mappedUpdates,
+            effectiveUpdates,
             { id: "system-excel-sync", name: "Excel Inbound Sync", email: "system@scc.go.id", role: "admin" }
           );
           if (updateRes) {
             updated++;
             if (mappedStatusSumber) statusUpdated++;
+            if (shouldBackfillKodeUnras && matchedExisting) {
+              matchedExisting.kode_unras = kodeUnras;
+              const cleanBackfillKode = kodeUnras.toUpperCase().replace(/[^A-Z0-9]/g, "");
+              if (cleanBackfillKode) {
+                cachedRegistryKeys.set(`UNRAS:${cleanBackfillKode}`, candidateVerdict.canonicalId);
+                cachedRegistryKeys.set(`SRC:${cleanBackfillKode}`, candidateVerdict.canonicalId);
+              }
+            }
           } else {
             skipped++;
           }
