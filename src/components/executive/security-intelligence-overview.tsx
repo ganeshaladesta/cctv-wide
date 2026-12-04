@@ -755,6 +755,7 @@ export function SecurityIntelligenceOverview({
                     (ev.lokasi || "").trim() ||
                     (ev.titik_kumpul || "").trim() ||
                     "Lokasi belum ditentukan";
+                  const allianceName = (ev.organisasi_kelompok || "").trim() || "-";
                   const adminParts = [ev.kota_kabupaten, ev.provinsi]
                     .map((v) => (v || "").trim())
                     .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
@@ -790,6 +791,13 @@ export function SecurityIntelligenceOverview({
                         className="text-xs font-bold text-white truncate"
                       >
                         {primaryVenue}
+                      </p>
+                      <p
+                        title={allianceName}
+                        data-testid="overview-unras-alliance"
+                        className="text-[11px] font-medium text-sky-300/90 truncate"
+                      >
+                        {allianceName}
                       </p>
                       <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
                         {ev.isu_tuntutan}
