@@ -60,7 +60,10 @@ export const LIST_KATEGORI_ISU = [
 
 export const LIST_DAMPAK = ["Tidak Ada", "Ada"] as const;
 
+export const DEFAULT_REALISASI = "Dalam Pemantauan" as const;
+
 export const LIST_REALISASI = [
+  "Dalam Pemantauan",
   "Terealisasi",
   "Audiensi",
   "Dibatalkan",
@@ -68,6 +71,16 @@ export const LIST_REALISASI = [
   "Mediasi",
   "Dialihkan"
 ] as const;
+
+/**
+ * Resolves the displayed Realisasi Aksi value without overwriting any existing
+ * non-empty status. Only falls back to DEFAULT_REALISASI when null/undefined/empty.
+ */
+export function resolveRealisasiAksi(value?: string | null): string {
+  if (value === null || value === undefined) return DEFAULT_REALISASI;
+  const trimmed = String(value).trim();
+  return trimmed.length > 0 ? trimmed : DEFAULT_REALISASI;
+}
 
 export const SUGGESTED_ALIANSI = [
   "Koalisi Nasional Perempuan Indonesia (KNPRI)",

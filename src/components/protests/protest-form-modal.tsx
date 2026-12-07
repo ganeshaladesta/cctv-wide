@@ -28,7 +28,9 @@ import {
   LIST_REGIONAL,
   LIST_KATEGORI_ISU,
   LIST_DAMPAK,
+  DEFAULT_REALISASI,
   LIST_REALISASI,
+  resolveRealisasiAksi,
   SUGGESTED_ALIANSI,
   deriveTahunBulan,
   synthesizeRedaksiText,
@@ -138,9 +140,10 @@ export function ProtestFormModal({
     progres_asistensi: "",
     status: "scheduled" as ProtestStatus,
     urgency: "medium" as ProtestUrgency,
-    realisasi: "Terealisasi"
+    realisasi: DEFAULT_REALISASI as string
   });
 
+  const [realisasiTouched, setRealisasiTouched] = useState(false);
   const [showCustomLocationInput, setShowCustomLocationInput] = useState(false);
   const submittingEditRef = useRef(false);
 
@@ -156,6 +159,7 @@ export function ProtestFormModal({
       return;
     }
     submittingEditRef.current = false;
+    setRealisasiTouched(false);
     setShowCustomLocationInput(false);
 
     if (mode === "edit" && initialData) {
@@ -194,7 +198,7 @@ export function ProtestFormModal({
         progres_asistensi: p.progres_asistensi || "",
         status: p.status || "scheduled",
         urgency: p.urgency || "medium",
-        realisasi: p.realisasi || "Terealisasi"
+        realisasi: resolveRealisasiAksi(p.realisasi)
       });
       setIsDirty(false);
     } else if (mode === "create") {
@@ -232,7 +236,7 @@ export function ProtestFormModal({
         progres_asistensi: "",
         status: "scheduled",
         urgency: "medium",
-        realisasi: "Terealisasi"
+        realisasi: DEFAULT_REALISASI
       });
       setIsDirty(false);
     }
@@ -247,6 +251,14 @@ export function ProtestFormModal({
   const availableRegionals = useMemo(() => {
     return getHierarchyRegionals(formData.kp_kpw);
   }, [formData.kp_kpw]);
+
+  const realisasiOptions = useMemo(() => {
+    const current = formData.realisasi?.trim();
+    if (current && !(LIST_REALISASI as readonly string[]).includes(current)) {
+      return [current, ...LIST_REALISASI];
+    }
+    return [...LIST_REALISASI];
+  }, [formData.realisasi]);
 
   const availableProvinces = useMemo(() => {
     return getHierarchyProvinces(formData.regional, formData.kp_kpw);
@@ -407,7 +419,7 @@ export function ProtestFormModal({
       progres_asistensi: formData.progres_asistensi.trim() || null,
       status: formData.status,
       urgency: formData.urgency,
-      realisasi: formData.realisasi
+      ...(mode === "create" || realisasiTouched ? { realisasi: formData.realisasi } : {})
     };
 
     if (mode === "edit") {
@@ -1150,10 +1162,13 @@ export function ProtestFormModal({
                 </label>
                 <select
                   value={formData.realisasi}
-                  onChange={(e) => handleChange("realisasi", e.target.value)}
+                  onChange={(e) => {
+                    setRealisasiTouched(true);
+                    handleChange("realisasi", e.target.value);
+                  }}
                   className="w-full bg-[#182132] border border-[var(--border-default)] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
-                  {LIST_REALISASI.map((r) => (
+                  {realisasiOptions.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>
