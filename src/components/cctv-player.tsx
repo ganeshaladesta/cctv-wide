@@ -26,6 +26,11 @@ import {
   CCTVStreamMonitor,
   StreamClassification
 } from "@/lib/cctv-stream-monitor";
+import {
+  SelectiveCameraRecoveryController,
+  SelectiveRecoveryState,
+  SELECTIVE_RECOVERY_MAX_ATTEMPTS
+} from "@/lib/selective-cctv-recovery";
 
 interface CCTVPlayerProps {
   camera: Camera;
@@ -74,6 +79,7 @@ export function CCTVPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const monitorRef = useRef<CCTVStreamMonitor | null>(null);
+  const recoveryRef = useRef<SelectiveCameraRecoveryController | null>(null);
 
   const amgChannelId = React.useMemo(
     () => extractAmgChannelId(camera.stream_url),
@@ -90,6 +96,15 @@ export function CCTVPlayer({
   const [usingProxy, setUsingProxy] = useState(false);
   const [sharedSnapshotUrl, setSharedSnapshotUrl] = useState<string | null>(null);
   const [isHttpsPage, setIsHttpsPage] = useState(false);
+  const [recoveryState, setRecoveryState] = useState<SelectiveRecoveryState>({
+    cameraId: camera.id,
+    status: "CONNECTING",
+    retryAttempt: 0,
+    maxRetries: SELECTIVE_RECOVERY_MAX_ATTEMPTS,
+    nextRetryDelayMs: null,
+    lastConnectedAt: null,
+    lastError: null
+  });
 
   useEffect(() => {
     setIsHttpsPage(window.location.protocol === "https:");
@@ -109,6 +124,8 @@ export function CCTVPlayer({
     () => (amgChannelId ? "HLS" : camera.protocol),
     [amgChannelId, camera.protocol]
   );
+  const activeProtocolRef = useRef(activeProtocol);
+  activeProtocolRef.current = activeProtocol;
 
   // Lazy visibility observer so offscreen players in Multi-View or long grids pause decoding
   useEffect(() => {
@@ -126,12 +143,40 @@ export function CCTVPlayer({
     return () => obs.disconnect();
   }, []);
 
-  // Reset proxy fallback when camera changes
+  // Reset proxy fallback & attach per-camera selective auto-recovery lifecycle
   useEffect(() => {
     setUsingProxy(false);
     setRetryCount(0);
     setError(null);
     setLoading(true);
+
+    const controller = new SelectiveCameraRecoveryController({
+      cameraId: camera.id,
+      maxRetries: SELECTIVE_RECOVERY_MAX_ATTEMPTS,
+      onStateChange: (nextState) => {
+        setRecoveryState(nextState);
+      },
+      onReconnect: () => {
+        setError(null);
+        setLoading(true);
+        setClassification("BUFFERING");
+        if (activeProtocolRef.current === "SNAPSHOT") {
+          sharedCameraSnapshotPoller.refresh(camera.id);
+        } else {
+          setRetryCount((c) => c + 1);
+        }
+      }
+    });
+
+    recoveryRef.current = controller;
+    setRecoveryState(controller.getState());
+
+    return () => {
+      controller.dispose();
+      if (recoveryRef.current === controller) {
+        recoveryRef.current = null;
+      }
+    };
   }, [camera.id, camera.stream_url]);
 
   const rawStreamUrl = React.useMemo(() => {
@@ -171,6 +216,16 @@ export function CCTVPlayer({
     [camera.id, camera.status, onStatusChange]
   );
 
+  const isActivelyMonitored =
+    isVisible &&
+    isPlaying &&
+    !isMixedContentBlocked &&
+    activeProtocol !== "WEBSOCKET";
+
+  useEffect(() => {
+    recoveryRef.current?.setActive(isActivelyMonitored);
+  }, [isActivelyMonitored]);
+
   // Stop background loading indicator immediately when browser Mixed Content blocks HTTP-only streams
   useEffect(() => {
     if (isMixedContentBlocked) {
@@ -199,7 +254,10 @@ export function CCTVPlayer({
         setLoading(state.loading);
         setError(state.error);
         if (state.snapshotUrl && !state.error) {
+          recoveryRef.current?.markConnected();
           reportStatus("ONLINE");
+        } else if (state.error) {
+          recoveryRef.current?.reportFailure(state.error);
         }
       }
     );
@@ -229,8 +287,10 @@ export function CCTVPlayer({
 
     const watchdog = setTimeout(() => {
       if (cancelled) return;
+      const msg = "Stream timeout — server kamera sedang offline atau sibuk";
       setLoading(false);
-      setError("Stream timeout — server kamera sedang offline atau sibuk");
+      setError(msg);
+      recoveryRef.current?.reportFailure(msg);
     }, 18000);
 
     const cleanup = () => {
@@ -267,6 +327,7 @@ export function CCTVPlayer({
         clearTimeout(watchdog);
         setLoading(false);
         setError(null);
+        recoveryRef.current?.markConnected();
         reportStatus("ONLINE");
         if (autoPlay) {
           targetVideo.play().catch(() => {});
@@ -298,10 +359,10 @@ export function CCTVPlayer({
             hls.recoverMediaError();
             return;
           }
+          const msg = "Stream tidak merespons (CORS / Offline pada server sumber)";
           setLoading(false);
-          setError(
-            "Stream tidak merespons (CORS / Offline pada server sumber)"
-          );
+          setError(msg);
+          recoveryRef.current?.reportFailure(msg);
         }
       });
 
@@ -324,9 +385,12 @@ export function CCTVPlayer({
           if (cancelled) return;
           setClassification(newClass);
           if (newClass === "OFFLINE") {
+            const msg = "Stream offline atau terhenti setelah beberapa kali pemulihan otomatis.";
+            setError(msg);
+            recoveryRef.current?.reportFailure(msg);
             reportStatus("OFFLINE");
-            setError("Stream offline atau terhenti setelah beberapa kali pemulihan otomatis.");
           } else if (newClass === "LIVE") {
+            recoveryRef.current?.markConnected();
             reportStatus("ONLINE");
             setError(null);
           }
@@ -365,14 +429,17 @@ export function CCTVPlayer({
         clearTimeout(watchdog);
         setLoading(false);
         setError(null);
+        recoveryRef.current?.markConnected();
         reportStatus("ONLINE");
         if (autoPlay) video.play().catch(() => {});
       };
       const onErr = () => {
         if (cancelled) return;
         clearTimeout(watchdog);
+        const msg = "Gagal memuat video stream secara langsung dari sumber";
         setLoading(false);
-        setError("Gagal memuat video stream secara langsung dari sumber");
+        setError(msg);
+        recoveryRef.current?.reportFailure(msg);
       };
       video.addEventListener("loadeddata", onLoaded);
       video.addEventListener("error", onErr);
@@ -424,6 +491,10 @@ export function CCTVPlayer({
   };
 
   const handleRefresh = () => {
+    if (recoveryRef.current) {
+      recoveryRef.current.triggerManualRetry();
+      return;
+    }
     if (activeProtocol === "SNAPSHOT") {
       setError(null);
       setLoading(true);
@@ -456,26 +527,27 @@ export function CCTVPlayer({
         <div className="min-w-0 w-full">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
+              data-testid="cctv-player-status-badge"
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${
-                error || classification === "OFFLINE"
-                  ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                  : classification === "RECOVERING"
+                recoveryState.status === "RECONNECTING" || classification === "RECOVERING"
                   ? "bg-blue-500/20 text-blue-300 border border-blue-500/40"
+                  : recoveryState.status === "OFFLINE" || error || classification === "OFFLINE"
+                  ? "bg-red-500/20 text-red-300 border border-red-500/40"
                   : classification === "BUFFERING" || classification === "STALE"
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                   : classification === "PAUSED"
                   ? "bg-slate-500/20 text-slate-300 border border-slate-500/40"
-                  : camera.status === "ONLINE"
+                  : recoveryState.status === "ONLINE" || camera.status === "ONLINE"
                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
                   : "bg-red-500/20 text-red-300 border border-red-500/40"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  error || classification === "OFFLINE"
-                    ? "bg-red-400"
-                    : classification === "RECOVERING"
+                  recoveryState.status === "RECONNECTING" || classification === "RECOVERING"
                     ? "bg-blue-400 animate-spin"
+                    : recoveryState.status === "OFFLINE" || error || classification === "OFFLINE"
+                    ? "bg-red-400"
                     : classification === "BUFFERING" || classification === "STALE"
                     ? "bg-amber-400 animate-pulse"
                     : classification === "PAUSED"
@@ -483,17 +555,19 @@ export function CCTVPlayer({
                     : "bg-emerald-400 animate-pulse"
                 }`}
               />
-              {error || classification === "OFFLINE"
-                ? "OFFLINE"
+              {recoveryState.status === "RECONNECTING"
+                ? `RECONNECTING (${recoveryState.retryAttempt}/${recoveryState.maxRetries})`
                 : classification === "RECOVERING"
-                ? "MEMULIHKAN"
+                ? "RECONNECTING"
+                : recoveryState.status === "OFFLINE" || error || classification === "OFFLINE"
+                ? "OFFLINE"
                 : classification === "STALE"
                 ? "TERHENTI"
                 : classification === "BUFFERING"
                 ? "BUFFERING"
                 : classification === "PAUSED"
                 ? "JEDA"
-                : "LIVE"}
+                : "ONLINE"}
             </span>
             <span className="px-1.5 py-0.5 rounded bg-[#0C1018]/90 text-[#E2E8F0] text-[10px] font-mono border border-[var(--border-default)]">
               {activeProtocol}
@@ -529,10 +603,16 @@ export function CCTVPlayer({
             }`}
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
-            onLoad={() => setLoading(false)}
-            onError={() => {
+            onLoad={() => {
               setLoading(false);
-              setError("Gagal memuat player embed resmi");
+              setError(null);
+              recoveryRef.current?.markConnected();
+            }}
+            onError={() => {
+              const msg = "Gagal memuat player embed resmi";
+              setLoading(false);
+              setError(msg);
+              recoveryRef.current?.reportFailure(msg);
             }}
           />
         ) : activeProtocol === "MJPEG" || activeProtocol === "SNAPSHOT" ? (
@@ -550,14 +630,16 @@ export function CCTVPlayer({
               onLoad={() => {
                 setLoading(false);
                 setError(null);
+                recoveryRef.current?.markConnected();
               }}
               onError={() => {
-                setLoading(false);
-                setError(
+                const msg =
                   activeProtocol === "MJPEG"
                     ? "Stream MJPEG tidak dapat dimuat langsung — silakan buka sumber atau portal resmi."
-                    : "Gagal memuat frame Snapshot"
-                );
+                    : "Gagal memuat frame Snapshot";
+                setLoading(false);
+                setError(msg);
+                recoveryRef.current?.reportFailure(msg);
               }}
             />
           )
@@ -603,23 +685,35 @@ export function CCTVPlayer({
         )}
 
         {/* Error & Retry Overlay */}
-        {error && (
+        {(error || recoveryState.status === "RECONNECTING") && (
           <div className="absolute inset-0 z-10 bg-[#07090D]/92 p-4 flex flex-col items-center justify-center text-center">
-            <AlertTriangle className="w-7 h-7 text-[#F59E0B] mb-1.5" />
+            {recoveryState.status === "RECONNECTING" ? (
+              <RotateCw className="w-7 h-7 text-blue-400 mb-1.5 animate-spin" />
+            ) : (
+              <AlertTriangle className="w-7 h-7 text-[#F59E0B] mb-1.5" />
+            )}
             <p className="text-xs font-medium text-[#F3F6FB] max-w-xs">
-              {error}
+              {recoveryState.status === "RECONNECTING"
+                ? `RECONNECTING — Percobaan ${recoveryState.retryAttempt}/${recoveryState.maxRetries}...`
+                : error}
             </p>
+            {recoveryState.status === "RECONNECTING" && error && (
+              <p className="text-[10px] text-slate-400 mt-0.5 max-w-xs truncate">
+                {error}
+              </p>
+            )}
             <p className="text-[10px] text-[#98A4B8] mt-0.5 truncate max-w-[260px]">
               Sumber: {camera.source_name}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
               <button
                 type="button"
+                data-testid="cctv-manual-retry"
                 onClick={handleRefresh}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#3B82F6] hover:bg-[#60A5FA] text-white text-xs font-medium transition-colors"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                <span>Coba Lagi</span>
+                <span>Retry Manual</span>
               </button>
               {rawStreamUrl.startsWith("http") && (
                 <a
@@ -654,9 +748,14 @@ export function CCTVPlayer({
             Sumber: {camera.source_name}
           </span>
           {!compact && (
-            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#657287] ml-1">
+            <span
+              data-testid="cctv-last-connected"
+              className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#657287] ml-1"
+            >
               <Clock className="w-3 h-3" />
-              {new Date(camera.last_checked_at).toLocaleDateString("id-ID")}
+              {recoveryState.lastConnectedAt
+                ? `Terhubung ${new Date(recoveryState.lastConnectedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+                : new Date(camera.last_checked_at).toLocaleDateString("id-ID")}
             </span>
           )}
         </div>
