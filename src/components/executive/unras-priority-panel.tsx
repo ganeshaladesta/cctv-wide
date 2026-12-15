@@ -32,7 +32,7 @@ import {
   DailyUnrasSituationOverview,
   ProtestPoint
 } from "@/lib/types/protests";
-import { normalizeProtestStatus } from "@/lib/unras-helpers";
+import { compareProtestsByUnrasIdDesc, normalizeProtestStatus } from "@/lib/unras-helpers";
 import { Camera } from "@/lib/types";
 import { FavoritesButton } from "@/components/motion-ui";
 
@@ -131,7 +131,7 @@ export function UnrasPriorityPanel({
   const fetchPanelEvents = useCallback(async (dateStr: string) => {
     setLoadingPanelEvents(true);
     try {
-      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(dateStr)}&is_archived=false&limit=250&sort_by=tanggal&sort_order=desc&view=summary&include_count=false`);
+      const res = await fetch(`/api/protests?operational_date=${encodeURIComponent(dateStr)}&is_archived=false&limit=250&sort_by=kode_unras&sort_order=desc&view=summary&include_count=false`);
       const json = await res.json();
       if (res.ok && json.success && Array.isArray(json.data)) {
         setPanelEvents(json.data);
@@ -313,18 +313,7 @@ export function UnrasPriorityPanel({
       low: 1
     };
 
-    return list.sort((a, b) => {
-      const sA = statusWeight[normalizeProtestStatus(a.status)] || 0;
-      const sB = statusWeight[normalizeProtestStatus(b.status)] || 0;
-      if (sA !== sB) return sB - sA;
-
-      const uA = urgencyWeight[a.urgency] || 0;
-      const uB = urgencyWeight[b.urgency] || 0;
-      if (uA !== uB) return uB - uA;
-
-      // Recency
-      return (b.tanggal || "").localeCompare(a.tanggal || "");
-    });
+    return list.sort((a, b) => compareProtestsByUnrasIdDesc(a, b));
   }, [effectiveEvents, unrasStatusFilter, unrasSearchQuery, selectedDate]);
 
   // Helper to split elements from string

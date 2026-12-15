@@ -74,6 +74,7 @@ import {
   registerIdentityEntriesInSupabase
 } from "./supabase-protest-service";
 import {
+  compareProtestsByUnrasIdDesc,
   deriveTahunBulan,
   deriveEventTimestamps,
   generateIdKejadian,
@@ -937,7 +938,26 @@ class ProtestDataStore {
         total = countRow ? countRow.total : 0;
       }
 
-      const orderCol = filters.sort_by === "urgency" ? "CASE urgency WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END" : filters.sort_by === "created_at" ? "created_at" : "tanggal";
+      const requestedSortBy = filters.sort_by || "kode_unras";
+      if (requestedSortBy === "kode_unras") {
+        const allRows = this.db.prepare(`
+          SELECT ${selectCols} FROM protests
+          ${whereSql}
+          ORDER BY tanggal DESC, created_at DESC, id DESC
+        `).all(...params) as Array<Record<string, unknown>>;
+
+        const sorted = allRows.map((r) => this.mapRowToProtest(r)).sort((a, b) => {
+          const cmp = compareProtestsByUnrasIdDesc(a, b);
+          return filters.sort_order === "asc" ? -cmp : cmp;
+        });
+
+        const data = sorted.slice(offset, offset + limit);
+        this.attachCameraLinksLocal(data);
+
+        return { total: includeCount ? (total || sorted.length) : data.length, page, limit, data };
+      }
+
+      const orderCol = requestedSortBy === "urgency" ? "CASE urgency WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END" : requestedSortBy === "created_at" ? "created_at" : "tanggal";
       const orderDir = filters.sort_order === "asc" ? "ASC" : "DESC";
 
       const rows = this.db.prepare(`
@@ -1033,7 +1053,7 @@ class ProtestDataStore {
     }
 
     const total = items.length;
-    items.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    items.sort((a, b) => compareProtestsByUnrasIdDesc(a, b));
     const data = items.slice(offset, offset + limit);
     this.attachCameraLinksLocal(data);
 

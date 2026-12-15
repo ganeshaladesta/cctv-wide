@@ -82,6 +82,44 @@ export function resolveRealisasiAksi(value?: string | null): string {
   return trimmed.length > 0 ? trimmed : DEFAULT_REALISASI;
 }
 
+/**
+ * Extracts the numeric ID UNRAS value (e.g. "U1816" -> 1816, "U-1801" -> 1801).
+ * Returns null for empty, null, undefined, or non-numeric values so they sort last.
+ */
+export function parseUnrasNumericId(kodeUnras?: string | null): number | null {
+  if (kodeUnras === null || kodeUnras === undefined) return null;
+  const trimmed = String(kodeUnras).trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/^(?:U-?)?(\d+)$/i);
+  if (!match) return null;
+  const num = Number.parseInt(match[1], 10);
+  return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * Compares two UNRAS records numerically by ID UNRAS descending (largest first).
+ * Empty/null ID UNRAS values are always placed at the bottom.
+ */
+export function compareProtestsByUnrasIdDesc(
+  a: { kode_unras?: string | null; tanggal?: string | null; created_at?: string | null },
+  b: { kode_unras?: string | null; tanggal?: string | null; created_at?: string | null }
+): number {
+  const numA = parseUnrasNumericId(a.kode_unras);
+  const numB = parseUnrasNumericId(b.kode_unras);
+
+  if (numA !== null && numB !== null) {
+    if (numA !== numB) return numB - numA;
+  } else if (numA !== null) {
+    return -1;
+  } else if (numB !== null) {
+    return 1;
+  }
+
+  const dateCmp = (b.tanggal || "").localeCompare(a.tanggal || "");
+  if (dateCmp !== 0) return dateCmp;
+  return (b.created_at || "").localeCompare(a.created_at || "");
+}
+
 export const SUGGESTED_ALIANSI = [
   "Koalisi Nasional Perempuan Indonesia (KNPRI)",
   "Gabungan Elemen Masyarakat",

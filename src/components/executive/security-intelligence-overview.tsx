@@ -24,7 +24,7 @@ import {
   ProtestEvent,
   ProtestStats
 } from "@/lib/types/protests";
-import { normalizeProtestStatus } from "@/lib/unras-helpers";
+import { compareProtestsByUnrasIdDesc, normalizeProtestStatus } from "@/lib/unras-helpers";
 import { useFavorites } from "@/lib/hooks";
 import { DashboardTab } from "@/components/branding";
 import { ProgramsCard } from "@/components/motion-ui";
@@ -220,12 +220,7 @@ export function SecurityIntelligenceOverview({
       : "0.0";
 
   const feedEvents = useMemo(() => {
-    return [...distinctEvents].sort((a, b) => {
-      const pa = STATUS_PRIORITY[normalizeProtestStatus(a.status)] ?? 9;
-      const pb = STATUS_PRIORITY[normalizeProtestStatus(b.status)] ?? 9;
-      if (pa !== pb) return pa - pb;
-      return (b.tanggal || "").localeCompare(a.tanggal || "");
-    });
+    return [...distinctEvents].sort((a, b) => compareProtestsByUnrasIdDesc(a, b));
   }, [distinctEvents]);
 
   // Real time-of-day distribution of active protestEvents (06:00 - 21:00 WIB in 3h buckets)

@@ -9,6 +9,7 @@ import { normalizeTimeString } from "./time-normalization";
 import { geocodingService } from "./geocoding/geocoding-service";
 import { ensureValidUuid } from "./auth-roles";
 import {
+  compareProtestsByUnrasIdDesc,
   deriveTahunBulan,
   deriveEventTimestamps,
   generateIdKejadian,
@@ -309,7 +310,46 @@ export async function queryProtestsFromSupabase(filters: ProtestFilterParams = {
   }
 
   // Sorting
-  const sortBy = filters.sort_by === "created_at" ? "created_at" : "tanggal";
+  const requestedSortBy = filters.sort_by || "kode_unras";
+  if (requestedSortBy === "kode_unras") {
+    const allRows: Record<string, any>[] = [];
+    const chunkSize = 1000;
+    let chunkStart = 0;
+    let totalCount = 0;
+
+    while (true) {
+      const { data: chunkData, count: chunkCount, error: chunkError } = await query
+        .order("tanggal", { ascending: false })
+        .range(chunkStart, chunkStart + chunkSize - 1);
+      if (chunkError) {
+        throw new Error(`Supabase query error: ${chunkError.message}`);
+      }
+      if (chunkStart === 0 && typeof chunkCount === "number") {
+        totalCount = chunkCount;
+      }
+      const batch = chunkData || [];
+      allRows.push(...batch);
+      if (batch.length < chunkSize) break;
+      chunkStart += chunkSize;
+    }
+
+    const sortedAll = allRows.map(mapRowToProtest).sort((a, b) => {
+      const cmp = compareProtestsByUnrasIdDesc(a, b);
+      return filters.sort_order === "asc" ? -cmp : cmp;
+    });
+
+    const paged = sortedAll.slice(offset, offset + limit);
+    await attachCameraLinksInSupabase(paged);
+
+    return {
+      total: includeCount ? (totalCount || sortedAll.length) : paged.length,
+      page,
+      limit,
+      data: paged
+    };
+  }
+
+  const sortBy = requestedSortBy === "created_at" ? "created_at" : "tanggal";
   const ascending = filters.sort_order === "asc";
   query = query.order(sortBy, { ascending }).range(offset, offset + limit - 1);
 
