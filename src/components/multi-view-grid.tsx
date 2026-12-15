@@ -185,6 +185,52 @@ export function resolveOrderedFavoriteCameras(
   };
 }
 
+/**
+ * Builds the initial monitoring camera slots when Monitoring CCTV opens:
+ * - If valid favorites exist, they always occupy the leading slots in saved order.
+ * - If fewer favorites than default slotCapacity (4), remaining slots use default cameras without duplicates.
+ * - If no valid favorites exist, returns defaultCameras unchanged.
+ */
+export function buildInitialMonitoringCameras(
+  favoriteCameras: ReadonlyArray<Camera>,
+  defaultCameras: ReadonlyArray<Camera>,
+  slotCapacity = 4
+): { cameras: Camera[]; layoutSize: GridLayoutSize; usedFavorites: boolean } {
+  if (favoriteCameras.length === 0) {
+    return {
+      cameras: defaultCameras.slice(0, slotCapacity),
+      layoutSize: selectGridLayoutForFavoriteCount(
+        Math.max(1, Math.min(slotCapacity, defaultCameras.length))
+      ),
+      usedFavorites: false
+    };
+  }
+
+  const result: Camera[] = favoriteCameras.slice(0, 9);
+  const usedIds = new Set(result.map((c) => c.id));
+
+  if (result.length < slotCapacity) {
+    for (const defCam of defaultCameras) {
+      if (result.length >= slotCapacity) break;
+      if (!usedIds.has(defCam.id)) {
+        usedIds.add(defCam.id);
+        result.push(defCam);
+      }
+    }
+    return {
+      cameras: result,
+      layoutSize: 4,
+      usedFavorites: true
+    };
+  }
+
+  return {
+    cameras: result,
+    layoutSize: selectGridLayoutForFavoriteCount(result.length),
+    usedFavorites: true
+  };
+}
+
 // Module-scoped session state so the picker search query persists across modal open/close cycles,
 // slot switches, and component mount/unmount cycles within the active session (starts empty on a fresh session).
 let sessionPickerSearchQuery = "";
@@ -220,6 +266,7 @@ export default function MultiViewGrid({
   const [isWallFullscreen, setIsWallFullscreen] = useState(false);
   const [isFallbackFullscreen, setIsFallbackFullscreen] = useState(false);
   const pickerPointerDownOnBackdropRef = useRef(false);
+  const hasAutoInitializedFavoritesRef = useRef(false);
 
   const isEffectiveFullscreen = isWallFullscreen || isFallbackFullscreen;
 
@@ -407,6 +454,80 @@ export default function MultiViewGrid({
       cancelled = true;
     };
   }, [favoriteIdsKey, hydrated, pickerSlot]);
+
+  // Auto-prioritize logged-in user's favorite cameras on initial Monitoring CCTV open/refresh
+  useEffect(() => {
+    if (!hydrated || hasAutoInitializedFavoritesRef.current || unrasContext) return;
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("multi")
+    ) {
+      hasAutoInitializedFavoritesRef.current = true;
+      return;
+    }
+
+    hasAutoInitializedFavoritesRef.current = true;
+
+    const orderedFavoriteIds: string[] = [];
+    const seen = new Set<string>();
+    for (const fav of favorites) {
+      const id = fav.cameraId?.trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        orderedFavoriteIds.push(id);
+      }
+    }
+
+    if (orderedFavoriteIds.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const targetIds = orderedFavoriteIds.slice(0, 9);
+
+    (async () => {
+      try {
+        const camLookup = new Map<string, Camera>();
+        for (const c of cameras) camLookup.set(c.id, c);
+        for (const c of favoriteCameraPool) camLookup.set(c.id, c);
+
+        const missingIds = targetIds.filter((id) => !camLookup.has(id));
+        if (missingIds.length > 0) {
+          try {
+            const res = await fetch(
+              `/api/cameras?ids=${encodeURIComponent(missingIds.join(","))}&limit=all`
+            );
+            if (res.ok) {
+              const json = await res.json();
+              const fetched: Camera[] = Array.isArray(json.data) ? json.data : [];
+              for (const c of fetched) camLookup.set(c.id, c);
+            }
+          } catch {}
+        }
+
+        if (cancelled) return;
+
+        const { assignedCameras } = resolveOrderedFavoriteCameras(
+          targetIds,
+          camLookup
+        );
+        if (assignedCameras.length === 0) {
+          // Graceful fallback to existing default cameras when saved favorite IDs are unavailable
+          return;
+        }
+
+        const { cameras: initialList, layoutSize: targetLayout } =
+          buildInitialMonitoringCameras(assignedCameras, cameras, 4);
+        setLayoutSize(targetLayout);
+        onSetCameras(initialList);
+        setIsFavoritesPresetActive(true);
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, favorites, unrasContext, cameras, favoriteCameraPool, onSetCameras]);
 
   const handleSearchCameras = async (q: string) => {
     setPersistedPickerSearchQuery(q);
