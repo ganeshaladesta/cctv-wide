@@ -195,3 +195,20 @@ test("6. ProtestFormModal edit mode closes synchronously without awaiting PATCH"
   assert.match(detailSrc, /getFailedProtestEditDraft/);
 });
 
+test("7. ProtestDetailModal handleSaveSummary uses submitProtestEditInBackground and closes synchronously", () => {
+  const detailSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/protests/protest-detail-modal.tsx"),
+    "utf8"
+  );
+  const summarySection = detailSrc.slice(
+    detailSrc.indexOf("const handleSaveSummary"),
+    detailSrc.indexOf("const copyToClipboard")
+  );
+  assert.ok(summarySection.includes("validateProtestSummaryInput"));
+  assert.ok(summarySection.includes("isProtestEditInFlight"));
+  assert.ok(summarySection.includes("submitProtestEditInBackground"));
+  assert.ok(summarySection.includes("closeModal: false"));
+  assert.ok(summarySection.includes("onClose();"));
+  assert.equal(summarySection.includes("await executeProtestSummarySave"), false);
+});
+

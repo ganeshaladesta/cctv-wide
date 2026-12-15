@@ -41,9 +41,10 @@ import { ProtestFormModal } from "./protest-form-modal";
 import { UnrasSinglePlayerModal } from "./unras-single-player-modal";
 import { UnrasMultiViewModal } from "./unras-multiview-modal";
 import {
-  executeProtestSummarySave,
   getFailedProtestEditDraft,
-  submitProtestEditInBackground
+  isProtestEditInFlight,
+  submitProtestEditInBackground,
+  validateProtestSummaryInput
 } from "@/lib/protest-edit-mutation";
 import {
   fetchSyncStatusDeduped,
@@ -276,10 +277,16 @@ export function ProtestDetailModal({
       queued?: boolean;
       skipped?: boolean;
       reason?: string;
-    } | null
+    } | null,
+    options?: {
+      closeModal?: boolean;
+      protestIdFallback?: string;
+      kodeUnrasFallback?: string;
+    }
   ) => {
-    const activeId = updatedProtest?.id || protestId;
-    const kodeUnras = updatedProtest?.kode_unras || eventData?.kode_unras || "";
+    const activeId = updatedProtest?.id || options?.protestIdFallback || protestId;
+    const kodeUnras = updatedProtest?.kode_unras || options?.kodeUnrasFallback || eventData?.kode_unras || "";
+    const shouldCloseModal = options?.closeModal !== false;
     setSaveError(null);
 
     const isSyncSkipped =
@@ -349,9 +356,11 @@ export function ProtestDetailModal({
     }
 
     onUpdated?.();
-    // Close modal immediately after durable acceptance so operator can edit other records
-    setIsEditModalOpen(false);
-    onClose();
+    if (shouldCloseModal) {
+      // Close modal immediately after durable acceptance so operator can edit other records
+      setIsEditModalOpen(false);
+      onClose();
+    }
   };
 
   useEffect(() => {
@@ -868,11 +877,29 @@ export function ProtestDetailModal({
     }
   };
 
-  // Save Summary & Coordinates
-  const handleSaveSummary = async () => {
+  // Save Summary & Coordinates (non-blocking background save aligned with ProtestFormModal)
+  const handleSaveSummary = () => {
     if (!protestId || savingSummary) return;
+    if (isProtestEditInFlight(protestId)) {
+      setSaveError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
+      return;
+    }
+
+    const validated = validateProtestSummaryInput({
+      situation_summary: summaryText,
+      actual_crowd_size: actualCrowd,
+      validated_lat: latInput,
+      validated_lng: lngInput
+    });
+    if (!validated.ok) {
+      setSaveError(validated.error);
+      return;
+    }
+
     const targetProtestId = protestId;
     const targetSeq = detailSeqRef.current;
+    const previousEvent = eventData;
+    const kodeUnrasFallback = previousEvent?.kode_unras || "";
     const isCurrent = () =>
       !isStaleProtestContext({
         mounted: mountedRef.current,
@@ -882,40 +909,56 @@ export function ProtestDetailModal({
         currentProtestId: activeProtestIdRef.current
       });
 
-    setSavingSummary(true);
     setSaveError(null);
-    try {
-      await executeProtestSummarySave({
-        protestId: targetProtestId,
-        input: {
-          situation_summary: summaryText,
-          actual_crowd_size: actualCrowd,
-          validated_lat: latInput,
-          validated_lng: lngInput
-        },
-        onSuccess: (updated, outboundSync) => {
-          if (!isCurrent()) return;
-          if (updated) {
-            setEventData(updated);
-          }
-          handleDurableSaveAccepted(updated, outboundSync);
-        },
-        onError: (errMsg) => {
-          if (!isCurrent()) return;
-          // Keep modal open and preserve user input when validation or persistence fails
-          setSaveError(errMsg);
-          setSaveToast({
-            variant: "error",
-            title: "Gagal menyimpan perubahan",
-            syncStatusText: errMsg,
-            kodeUnras: eventData?.kode_unras || ""
-          });
-          setTimeout(() => setSaveToast(null), 5000);
+    const { accepted } = submitProtestEditInBackground({
+      protestId: targetProtestId,
+      payload: validated.payload,
+      optimisticPatch: validated.payload,
+      userRole: "operator",
+      onOptimistic: () => {
+        if (isCurrent()) {
+          setEventData((prev) => (prev ? { ...prev, ...validated.payload } : prev));
         }
-      });
-    } finally {
-      if (isCurrent()) setSavingSummary(false);
+        setSaveToast({
+          variant: "saving",
+          title: "Menyimpan perubahan data UNRAS...",
+          syncStatusText: "Memproses pembaruan di latar belakang",
+          kodeUnras: kodeUnrasFallback
+        });
+      },
+      onSuccess: (updated, outboundSync) => {
+        if (isCurrent() && updated) {
+          setEventData(updated);
+        }
+        handleDurableSaveAccepted(updated, outboundSync, {
+          closeModal: false,
+          protestIdFallback: targetProtestId,
+          kodeUnrasFallback
+        });
+      },
+      onError: (errMsg) => {
+        if (isCurrent() && previousEvent) {
+          setEventData(previousEvent);
+        }
+        if (isCurrent()) {
+          setSaveError(errMsg);
+        }
+        setSaveToast({
+          variant: "error",
+          title: "Gagal menyimpan perubahan",
+          syncStatusText: errMsg,
+          kodeUnras: kodeUnrasFallback
+        });
+        setTimeout(() => setSaveToast(null), 8000);
+      }
+    });
+
+    if (!accepted) {
+      setSaveError("Perubahan sedang disimpan di latar belakang. Mohon tunggu sebentar.");
+      return;
     }
+
+    onClose();
   };
 
   const copyToClipboard = () => {
