@@ -87,3 +87,4 @@ test("5. Invalid/missing favorite IDs are skipped safely and hooks remain scoped
   assert.match(hooksSrc, /FAVORITES_STORAGE_PREFIX\s*:\s*\$\{userKey\}|`\$\{FAVORITES_STORAGE_PREFIX\}:\$\{userKey\}`/);
   assert.match(gridSrc, /if \(!hydrated \|\| hasAutoInitializedFavoritesRef\.current \|\| unrasContext\) return;/);
 });
+
