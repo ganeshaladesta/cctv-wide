@@ -212,3 +212,15 @@ test("7. ProtestDetailModal handleSaveSummary uses submitProtestEditInBackground
   assert.equal(summarySection.includes("await executeProtestSummarySave"), false);
 });
 
+test("8. ProtestDetailModal onBackgroundSave closes both Edit Data UNRAS and Detail UNRAS modals on save", () => {
+  const detailSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/components/protests/protest-detail-modal.tsx"),
+    "utf8"
+  );
+  const bgSaveStart = detailSrc.indexOf("onBackgroundSave={(targetId, payload, optimisticPatch)");
+  const bgSaveEnd = detailSrc.indexOf("onClose={() => setActivePlayerMode", bgSaveStart);
+  const bgSaveSection = detailSrc.slice(bgSaveStart, bgSaveEnd);
+
+  assert.match(bgSaveSection, /if\s*\(accepted\)\s*\{\s*setIsEditModalOpen\(false\);\s*onClose\(\);\s*\}/);
+});
+

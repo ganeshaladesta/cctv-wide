@@ -2187,6 +2187,10 @@ export function ProtestDetailModal({
                 setTimeout(() => setSaveToast(null), 8000);
               }
             });
+            if (accepted) {
+              setIsEditModalOpen(false);
+              onClose();
+            }
             return accepted;
           }}
         />
