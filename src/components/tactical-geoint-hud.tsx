@@ -214,11 +214,11 @@ export function TacticalGeoIntHud({
   return (
     <div
       data-testid="tactical-geoint-hud"
-      className="absolute bottom-4 right-4 z-[30] w-[350px] sm:w-[420px] max-w-[calc(100vw-32px)] bg-[#0F172A]/[0.97] border border-slate-700/90 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] text-white overflow-hidden transition-all duration-300 pointer-events-auto"
+      className="absolute bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:bottom-3 sm:right-3 z-[30] sm:w-[340px] md:w-[376px] lg:w-[400px] max-w-full max-h-[calc(100%-1.25rem)] sm:max-h-[min(480px,calc(100%-1.5rem))] flex flex-col bg-[#0F172A]/[0.97] border border-slate-700/90 rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.85)] text-white overflow-hidden transition-all duration-300 pointer-events-auto"
       style={{ isolation: "isolate" }}
     >
       {/* Header Bar with OSINT / Tactical Aesthetic */}
-      <div className="px-4 py-3 bg-gradient-to-r from-blue-950/80 via-[#0C1424] to-[#080D18] border-b border-blue-500/25 flex items-center justify-between gap-3">
+      <div className="px-3 py-2.5 sm:px-4 sm:py-3 bg-gradient-to-r from-blue-950/80 via-[#0C1424] to-[#080D18] border-b border-blue-500/25 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-1.5 rounded-lg bg-blue-500/15 border border-blue-400/30 text-blue-400 shrink-0">
             {isOffice ? <Building2 className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4 text-red-400" />}
@@ -247,7 +247,7 @@ export function TacticalGeoIntHud({
       </div>
 
       {/* Main Body */}
-      <div className="p-4 space-y-3.5 max-h-[460px] overflow-y-auto pr-2 custom-scrollbar text-xs">
+      <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 pr-2 custom-scrollbar text-xs">
         {/* Asset Basic Meta */}
         <div className="p-3 bg-[#0B101D] border border-slate-800 rounded-xl space-y-2">
           <div className="flex items-center justify-between text-[11px]">
@@ -303,19 +303,19 @@ export function TacticalGeoIntHud({
               : "bg-emerald-950/20 border-emerald-500/30"
           }`}>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-1.5">
-                <Radar className={`w-3.5 h-3.5 ${
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Radar className={`w-3.5 h-3.5 shrink-0 ${
                   proximityInfo.threatLevel === "CRITICAL"
                     ? "text-red-400 animate-spin"
                     : proximityInfo.threatLevel === "WARNING"
                     ? "text-amber-400"
                     : "text-blue-400"
                 }`} />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white truncate">
                   {isOffice ? "PROKSIMITAS UNRAS TERDEKAT" : "JARAK KE KANTOR BI TERDEKAT"}
                 </span>
               </div>
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
+              <span className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase shrink-0 ${
                 proximityInfo.threatLevel === "CRITICAL"
                   ? "bg-red-500 text-white animate-pulse"
                   : proximityInfo.threatLevel === "WARNING"
@@ -496,7 +496,7 @@ export function TacticalGeoIntHud({
       </div>
 
       {/* Footer Actions */}
-      <div className="px-4 py-2.5 bg-[#0A0E18] border-t border-slate-800 flex items-center justify-between text-xs">
+      <div className="px-3 sm:px-4 py-2 sm:py-2.5 bg-[#0A0E18] border-t border-slate-800 flex items-center justify-between text-xs shrink-0">
         <button
           type="button"
           onClick={() => {
