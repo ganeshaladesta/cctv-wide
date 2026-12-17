@@ -36,6 +36,7 @@ interface CCTVPlayerProps {
   camera: Camera;
   autoPlay?: boolean;
   compact?: boolean;
+  hideFavoriteButton?: boolean;
   className?: string;
   onClose?: () => void;
   onStatusChange?: (id: string, status: "ONLINE" | "OFFLINE") => void;
@@ -71,6 +72,7 @@ export function CCTVPlayer({
   camera,
   autoPlay = true,
   compact = false,
+  hideFavoriteButton = false,
   className = "",
   onClose,
   onStatusChange
@@ -761,11 +763,13 @@ export function CCTVPlayer({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <FavoritesButton
-            cameraId={camera.id}
-            cameraName={camera.name}
-            size="sm"
-          />
+          {!hideFavoriteButton && (
+            <FavoritesButton
+              cameraId={camera.id}
+              cameraName={camera.name}
+              size="sm"
+            />
+          )}
           {(activeProtocol === "HLS" || activeProtocol === "MP4") && (
             <>
               <button

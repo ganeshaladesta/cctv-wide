@@ -1183,7 +1183,7 @@ export default function MultiViewGrid({
                   </div>
                 </div>
                 <div className="flex-1 min-h-0">
-                  <CCTVPlayer camera={cam} compact />
+                  <CCTVPlayer camera={cam} compact hideFavoriteButton />
                 </div>
               </>
             ) : (
