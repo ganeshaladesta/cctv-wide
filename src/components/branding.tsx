@@ -402,7 +402,7 @@ export function ResponsiveHeader({
                   />
                 )}
                 {item.icon}
-                <span className="truncate leading-none">{item.label}</span>
+                <span className="truncate leading-[1.35] py-0.5">{item.label}</span>
               </Link>
             ))}
           </nav>

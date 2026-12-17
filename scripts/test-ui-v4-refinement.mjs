@@ -27,6 +27,8 @@ test("2. Single hydration-safe WorldClock in header right and FuseMorphIcon adop
   assert.match(brandingSrc, /h-\[42px\].*text-\[13\.5px\]/);
   assert.match(brandingSrc, /size=\{19\}/);
   assert.match(brandingSrc, /<FuseMorphIcon/);
+  assert.match(brandingSrc, /truncate leading-\[1\.35\] py-0\.5/);
+  assert.equal(brandingSrc.includes("truncate leading-none"), false);
 
   // Single WorldClock instance in header (no duplicate clock)
   const worldClockMatches = brandingSrc.match(/<WorldClock\b/g) || [];
