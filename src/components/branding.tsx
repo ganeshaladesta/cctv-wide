@@ -376,22 +376,22 @@ export function ResponsiveHeader({
       <aside
         data-testid="tech-sidebar"
         aria-label="Navigasi Sidebar Utama"
-        className="hidden xl:flex fixed left-0 top-0 bottom-0 w-60 z-[450] flex-col justify-between bg-[#050c19]/95 border-r border-sky-500/15 backdrop-blur-xl px-3 py-3"
+        className="hidden xl:flex fixed left-0 top-0 bottom-0 w-[224px] z-[450] flex-col justify-between bg-[#050c19] border-r border-slate-800/80 px-2.5 py-2.5"
       >
-        <div className="space-y-2.5 min-h-0 overflow-y-auto">
+        <div className="space-y-2 min-h-0 overflow-y-auto">
           <Link
             href="/"
             data-testid="sidebar-brand-link"
-            className="block px-2 pt-0.5 pb-2.5 border-b border-sky-500/15 space-y-1.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
+            className="block px-1.5 pt-0.5 pb-2 border-b border-slate-800/80 space-y-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
           >
-            {/* Brand Header: Compact Logo (~28% smaller) + Live Command badge */}
-            <div className="flex items-center justify-between gap-2">
+            {/* Brand Header: 24px Logo + Live Command */}
+            <div className="flex items-center justify-between gap-1.5">
               <EagleEyesLogo
                 size="sm"
                 animateHover={false}
-                className="!w-6 !h-6 sm:!w-[26px] sm:!h-[26px] shrink-0"
+                className="!w-6 !h-6 shrink-0"
               />
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[#98A4B8] text-[9px] font-mono uppercase tracking-wider shrink-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[#98A4B8] text-[8.5px] font-mono uppercase tracking-wider shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>Live Command</span>
               </span>
@@ -399,34 +399,32 @@ export function ResponsiveHeader({
 
             {/* Application Identity */}
             <div className="space-y-0.5 min-w-0">
-              <div className="text-[13px] font-bold tracking-[0.06em] uppercase text-[#F3F6FB] leading-tight truncate">
+              <div className="text-[13px] font-bold tracking-[0.04em] uppercase text-[#F3F6FB] leading-tight truncate">
                 {APP_CONFIG.name}
               </div>
-              <p className="text-[9px] font-mono font-medium uppercase tracking-[0.11em] text-sky-400/75 leading-[1.3]">
-                TECH INTELLIGENCE
-                <br />
-                MONITORING SYSTEM
+              <p className="text-[8.5px] font-mono font-medium uppercase tracking-[0.08em] text-sky-400/75 leading-[1.2]">
+                TECH INTELLIGENCE MONITORING SYSTEM
               </p>
             </div>
           </Link>
 
           {/* Navigation */}
-          <nav aria-label="Menu Sidebar" className="space-y-0.5">
+          <nav aria-label="Menu Sidebar" className="space-y-1">
             {routeNavItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 data-testid={item.testId}
-                className={`relative flex items-center gap-2.5 h-[39px] px-2.5 rounded-lg text-[12.5px] transition-colors [&>svg]:w-4 [&>svg]:h-4 [&>svg]:shrink-0 ${
+                className={`relative flex items-center gap-2 h-9 px-2 rounded-lg text-[11.5px] transition-colors [&>svg]:w-[15px] [&>svg]:h-[15px] [&>svg]:shrink-0 ${
                   item.active
-                    ? "font-semibold text-cyan-200 bg-cyan-500/10 border border-cyan-400/35"
+                    ? "font-semibold text-cyan-200 bg-cyan-500/[0.11] border border-cyan-400/30"
                     : "font-medium text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.04] border border-transparent"
                 }`}
               >
                 {item.active && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-cyan-400"
+                    className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-cyan-400"
                   />
                 )}
                 {item.icon}
@@ -437,19 +435,19 @@ export function ResponsiveHeader({
         </div>
 
         {/* Sidebar Bottom Operational Network Card */}
-        <div className="pt-2.5 border-t border-sky-500/15 shrink-0">
-          <div className="rounded-lg border border-sky-500/15 bg-[#071122]/90 px-2.5 py-2 space-y-1">
-            <p className="text-[9.5px] font-mono font-semibold uppercase tracking-wider text-sky-300/90">
+        <div className="pt-2 border-t border-slate-800/80 shrink-0">
+          <div className="rounded-lg border border-slate-800/90 bg-[#071122] px-2.5 py-1.5 space-y-0.5">
+            <p className="text-[9px] font-mono font-semibold uppercase tracking-wider text-sky-300/90 leading-tight">
               SCC OPERATIONAL NETWORK
             </p>
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <div className="flex items-center justify-between text-[10.5px] leading-snug text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 Wilayah Terpantau
               </span>
               <span className="font-mono font-semibold text-white">38 Prov</span>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <div className="flex items-center justify-between text-[10.5px] leading-snug text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
                 Mode Sistem
