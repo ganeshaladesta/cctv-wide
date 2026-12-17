@@ -382,23 +382,14 @@ export function ResponsiveHeader({
           <Link
             href="/"
             data-testid="sidebar-brand-link"
-            className="block px-1.5 pt-1 pb-2.5 border-b border-slate-800/80 space-y-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
+            className="flex flex-col items-start px-1.5 pt-1 pb-2.5 border-b border-slate-800/80 space-y-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
           >
-            {/* Brand Header: Prominent Responsive Logo + Subtle Live Command pill */}
-            <div className="flex items-start justify-between gap-2">
-              <EagleEyesLogo
-                size="md"
-                animateHover={false}
-                className="!w-[38px] !h-[38px] lg:!w-[44px] lg:!h-[44px] xl:!w-[52px] xl:!h-[52px] shrink-0"
-              />
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[#98A4B8]/90 text-[8.5px] font-mono uppercase tracking-wider shrink-0 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>Live Command</span>
-              </span>
-            </div>
-
-            {/* Application Identity */}
-            <div className="space-y-0.5 min-w-0">
+            <EagleEyesLogo
+              size="md"
+              animateHover={false}
+              className="!w-[38px] !h-[38px] lg:!w-[44px] lg:!h-[44px] xl:!w-[52px] xl:!h-[52px] shrink-0"
+            />
+            <div className="w-full space-y-0.5 min-w-0">
               <div className="text-[15px] xl:text-[15.5px] font-bold tracking-[0.03em] uppercase text-[#F3F6FB] leading-tight truncate">
                 {APP_CONFIG.name}
               </div>
