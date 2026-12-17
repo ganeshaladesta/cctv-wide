@@ -2,18 +2,21 @@
 
 import React from "react";
 import Link from "next/link";
-import { Radio } from "lucide-react";
+import { Activity, Layers, Radio, Video } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 import {
   formatWibTimestamp,
   GLOBAL_MARQUEE_EMPTY_TEXT,
   GlobalIntelligenceEvent,
-  IntelligencePriority
+  IntelligencePriority,
+  MarqueeTelemetryItem
 } from "@/lib/global-intelligence-marquee";
 
 export interface GlobalIntelligenceMarqueeProps {
   events: ReadonlyArray<GlobalIntelligenceEvent>;
+  telemetryItems?: ReadonlyArray<MarqueeTelemetryItem>;
   onSelectEvent?: (event: GlobalIntelligenceEvent) => void;
+  onSelectTelemetry?: (item: MarqueeTelemetryItem) => void;
 }
 
 const PRIORITY_STYLE: Record<
@@ -40,11 +43,76 @@ const PRIORITY_STYLE: Record<
 
 export function GlobalIntelligenceMarquee({
   events,
-  onSelectEvent
+  telemetryItems = [],
+  onSelectEvent,
+  onSelectTelemetry
 }: GlobalIntelligenceMarqueeProps) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const hasEvents = events.length > 0;
+  const hasTelemetry = telemetryItems.length > 0;
   const topPriority = events[0]?.priority || "INFO";
+
+  const renderTelemetryPill = (item: MarqueeTelemetryItem) => {
+    const icon =
+      item.group === "cctv" ? (
+        <Video className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+      ) : item.group === "region" ? (
+        <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+      ) : (
+        <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+      );
+
+    const accentColor =
+      item.group === "cctv" || item.group === "system"
+        ? "text-emerald-400"
+        : "text-sky-300";
+
+    const pillBody = (
+      <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#071122] hover:bg-[#0D1A30] border border-sky-500/20 hover:border-cyan-400/40 transition-colors text-[11px] whitespace-nowrap">
+        {icon}
+        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+          {item.label}
+        </span>
+        <span className="font-mono font-semibold text-slate-100">
+          {item.summary}
+        </span>
+        <span className={`font-mono text-[10.5px] ${accentColor}`}>
+          • {item.detail}
+        </span>
+      </span>
+    );
+
+    if (onSelectTelemetry) {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => onSelectTelemetry(item)}
+          className="inline-flex shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded-lg"
+        >
+          {pillBody}
+        </button>
+      );
+    }
+
+    if (item.href) {
+      return (
+        <Link
+          key={item.id}
+          href={item.href}
+          className="inline-flex shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded-lg"
+        >
+          {pillBody}
+        </Link>
+      );
+    }
+
+    return (
+      <span key={item.id} className="inline-flex shrink-0">
+        {pillBody}
+      </span>
+    );
+  };
 
   const renderEventPill = (ev: GlobalIntelligenceEvent) => {
     const style = PRIORITY_STYLE[ev.priority];
@@ -104,6 +172,39 @@ export function GlobalIntelligenceMarquee({
     );
   };
 
+  const renderTrackContent = () => (
+    <>
+      {telemetryItems.map((item, idx) => (
+        <React.Fragment key={item.id}>
+          {idx > 0 && (
+            <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
+          )}
+          {renderTelemetryPill(item)}
+        </React.Fragment>
+      ))}
+      {hasTelemetry && (
+        <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
+      )}
+      {!hasEvents ? (
+        <span
+          data-testid="global-marquee-empty"
+          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0A1324] border border-slate-800/80 text-[11px] text-slate-400 whitespace-nowrap shrink-0"
+        >
+          {GLOBAL_MARQUEE_EMPTY_TEXT}
+        </span>
+      ) : (
+        events.map((ev, idx) => (
+          <React.Fragment key={ev.id}>
+            {idx > 0 && (
+              <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
+            )}
+            {renderEventPill(ev)}
+          </React.Fragment>
+        ))
+      )}
+    </>
+  );
+
   return (
     <section
       data-testid="global-intelligence-marquee"
@@ -124,7 +225,7 @@ export function GlobalIntelligenceMarquee({
           </span>
         </div>
 
-        {!hasEvents ? (
+        {!hasEvents && !hasTelemetry ? (
           <p
             data-testid="global-marquee-empty"
             className="text-[11px] text-slate-400 truncate"
@@ -133,17 +234,17 @@ export function GlobalIntelligenceMarquee({
           </p>
         ) : prefersReducedMotion ? (
           <div className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {events.map((ev) => renderEventPill(ev))}
+            {renderTrackContent()}
           </div>
         ) : (
           <div className="flex-1 min-w-0 overflow-hidden">
-            <div className="ee-global-marquee-track inline-flex items-center gap-3 whitespace-nowrap">
-              {events.map((ev) => renderEventPill(ev))}
+            <div className="ee-global-marquee-track inline-flex items-center gap-2.5 whitespace-nowrap">
+              {renderTrackContent()}
             </div>
             <style jsx>{`
               .ee-global-marquee-track {
                 padding-left: 100%;
-                animation: ee-global-marquee 34s linear infinite;
+                animation: ee-global-marquee 38s linear infinite;
               }
               .group:hover .ee-global-marquee-track,
               .group:focus-within .ee-global-marquee-track {

@@ -67,8 +67,10 @@ import {
 import { GlobalIntelligenceMarquee } from "@/components/global-intelligence-marquee";
 import {
   buildSyncHealthMarqueeEvents,
+  buildTelemetrySummaryItems,
   diffUnrasEventsToMarquee,
   GlobalIntelligenceEvent,
+  MarqueeTelemetryItem,
   mergeAndSortIntelligenceEvents
 } from "@/lib/global-intelligence-marquee";
 
@@ -944,6 +946,37 @@ export default function CommandCenter({
     };
   }, [isUnrasRoute]);
 
+  const telemetryMarqueeItems = useMemo(() => {
+    const syncedCount = protestEvents.filter(
+      (e) => e.outbound_sync_status === "success"
+    ).length;
+    const syncStatusLabel =
+      protestEvents.length === 0 || syncedCount > 0 ? "Tersinkronisasi" : "Aktif";
+
+    return buildTelemetrySummaryItems({
+      totalCameras: stats.total_cameras,
+      onlineCameras: stats.online_cameras,
+      offlineCameras: stats.offline_cameras,
+      totalProvinces: stats.total_provinces,
+      totalCities: stats.total_cities,
+      totalSources: allSources.length,
+      syncStatusLabel
+    });
+  }, [stats, allSources.length, protestEvents]);
+
+  const handleSelectTelemetryItem = useCallback(
+    (item: MarqueeTelemetryItem) => {
+      if (item.tabTarget) {
+        navigateToTab(item.tabTarget);
+        return;
+      }
+      if (item.href) {
+        router.push(item.href);
+      }
+    },
+    [navigateToTab, router]
+  );
+
   const handleSelectMarqueeEvent = useCallback(
     (ev: GlobalIntelligenceEvent) => {
       if (ev.protestId) {
@@ -1195,7 +1228,9 @@ export default function CommandCenter({
       {!isUnrasRoute && (
         <GlobalIntelligenceMarquee
           events={intelligenceEvents}
+          telemetryItems={telemetryMarqueeItems}
           onSelectEvent={handleSelectMarqueeEvent}
+          onSelectTelemetry={handleSelectTelemetryItem}
         />
       )}
 

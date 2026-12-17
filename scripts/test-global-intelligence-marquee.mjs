@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   buildGeointProximityAlerts,
   buildSyncHealthMarqueeEvents,
+  buildTelemetrySummaryItems,
   diffUnrasEventsToMarquee,
   formatWibTimestamp,
   GLOBAL_MARQUEE_EMPTY_TEXT,
@@ -176,5 +177,39 @@ test("8-10. CommandCenter integrates GlobalIntelligenceMarquee below header with
       ccSrc.indexOf("<GlobalIntelligenceMarquee") < ccSrc.indexOf("Command Center Workspace Tab Switcher"),
     "GlobalIntelligenceMarquee must sit directly below ResponsiveHeader and before dashboard content"
   );
+});
+
+test("11. Consolidated telemetry preserves Monitoring CCTV, Wilayah Terpantau, System Health and removes redundant cards/sidebar marquee", () => {
+  const telemetry = buildTelemetrySummaryItems({
+    totalCameras: 23356,
+    onlineCameras: 21000,
+    offlineCameras: 2356,
+    totalProvinces: 38,
+    totalCities: 412,
+    totalSources: 54,
+    syncStatusLabel: "Tersinkronisasi"
+  });
+
+  assert.equal(telemetry.length, 3);
+  assert.equal(telemetry[0].label, "MONITORING CCTV");
+  assert.match(telemetry[0].detail, /89\.9% Availability/);
+  assert.equal(telemetry[1].label, "WILAYAH TERPANTAU");
+  assert.match(telemetry[1].summary, /38 Provinsi/);
+  assert.equal(telemetry[2].label, "SYSTEM HEALTH");
+  assert.match(telemetry[2].summary, /54 Sumber/);
+  assert.equal(telemetry[2].detail, "Tersinkronisasi");
+
+  const brandingSrc = fs.readFileSync(path.join(process.cwd(), "src/components/branding.tsx"), "utf8");
+  const overviewSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/executive/security-intelligence-overview.tsx"),
+    "utf8"
+  );
+
+  assert.equal(brandingSrc.includes("sidebar-intelligence-marquee"), false);
+  assert.equal(brandingSrc.includes("LiveIntelligenceMarquee"), false);
+  assert.equal(overviewSrc.includes("Secondary Infrastructure Strip"), false);
+  assert.ok(overviewSrc.includes("TOTAL KEGIATAN UNRAS"));
+  assert.ok(overviewSrc.includes("UNRAS SELESAI"));
+  assert.ok(overviewSrc.includes("ESTIMASI MASSA"));
 });
 

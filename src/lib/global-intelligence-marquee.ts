@@ -29,6 +29,60 @@ export interface GlobalIntelligenceEvent {
   cameraId?: string | null;
 }
 
+export type TelemetryGroup = "cctv" | "region" | "system";
+
+export interface MarqueeTelemetryItem {
+  id: string;
+  group: TelemetryGroup;
+  label: string;
+  summary: string;
+  detail: string;
+  tabTarget?: "directory";
+  href?: string;
+}
+
+export function buildTelemetrySummaryItems(input: {
+  totalCameras: number;
+  onlineCameras: number;
+  offlineCameras: number;
+  totalProvinces: number;
+  totalCities: number;
+  totalSources: number;
+  syncStatusLabel: string;
+}): MarqueeTelemetryItem[] {
+  const uptimePct =
+    input.totalCameras > 0
+      ? ((input.onlineCameras / input.totalCameras) * 100).toFixed(1)
+      : "0.0";
+
+  return [
+    {
+      id: "telemetry-cctv",
+      group: "cctv",
+      label: "MONITORING CCTV",
+      summary: `${input.onlineCameras.toLocaleString("id-ID")} / ${input.totalCameras.toLocaleString("id-ID")} Online`,
+      detail: `${uptimePct}% Availability • ${input.offlineCameras.toLocaleString("id-ID")} Offline`,
+      tabTarget: "directory"
+    },
+    {
+      id: "telemetry-region",
+      group: "region",
+      label: "WILAYAH TERPANTAU",
+      summary: `${input.totalProvinces} Provinsi • ${input.totalCities.toLocaleString("id-ID")} Kota/Kab`,
+      detail: "Cakupan",
+      href: "/kamera"
+    },
+    {
+      id: "telemetry-system",
+      group: "system",
+      label: "SYSTEM HEALTH",
+      summary: `${input.totalSources} Sumber • ${uptimePct}% Kesiapan`,
+      detail: input.syncStatusLabel,
+      href: "/unras"
+    }
+  ];
+}
+
 export const GLOBAL_MARQUEE_EMPTY_TEXT = "Tidak ada pembaruan operasional";
 export const GLOBAL_MARQUEE_MAX_AGE_MS = 60 * 60 * 1000; // 60 minutes
 export const SYNC_LOG_MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
