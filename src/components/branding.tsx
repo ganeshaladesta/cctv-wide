@@ -25,6 +25,12 @@ import { clearFavoritesUserCache, useFavorites, usePrefersReducedMotion } from "
 import { EagleEyesLogo } from "@/components/motion-ui";
 import { EASE_STANDARD, SPRINGS } from "@/lib/motion";
 import { clearAnalyticsCache } from "@/lib/analytics-cache";
+import {
+  buildMarqueeItemsFromSyncLogs,
+  MARQUEE_EMPTY_TEXT,
+  MarqueeItem,
+  mergeMarqueeItems
+} from "@/lib/intelligence-marquee";
 
 export type DashboardTab =
   | "overview"
@@ -260,6 +266,149 @@ interface ResponsiveHeaderProps {
   rightActions?: React.ReactNode;
 }
 
+function LiveIntelligenceMarquee({
+  prefersReducedMotion
+}: {
+  prefersReducedMotion: boolean;
+}) {
+  const [items, setItems] = useState<MarqueeItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchRecentAlerts = async () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      try {
+        const res = await fetch("/api/protests/sync-logs?limit=5", {
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled || !json?.success || !Array.isArray(json.data)) return;
+        const extracted = buildMarqueeItemsFromSyncLogs(json.data);
+        if (extracted.length > 0) {
+          setItems((prev) => mergeMarqueeItems(prev, extracted));
+        }
+      } catch {}
+    };
+
+    void fetchRecentAlerts();
+    const timer = setInterval(fetchRecentAlerts, 60000);
+
+    const handleEditFailed = (e: Event) => {
+      const detail = (e as CustomEvent<{ protestId?: string; error?: string }>).detail;
+      if (!detail?.error) return;
+      const nowIso = new Date().toISOString();
+      setItems((prev) =>
+        mergeMarqueeItems(prev, [
+          {
+            id: `edit-failed:${detail.protestId || "unknown"}:${detail.error}`,
+            severity: "critical",
+            message: `Gagal simpan UNRAS: ${detail.error}`,
+            timestamp: nowIso
+          }
+        ])
+      );
+    };
+
+    const handleProtestSaved = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{
+          protestId?: string;
+          kodeUnras?: string;
+          outbound_sync?: { status?: string; skipped?: boolean; reason?: string };
+        }>
+      ).detail;
+      const sync = detail?.outbound_sync;
+      if (!sync || (!sync.skipped && sync.status !== "failed")) return;
+      const label = detail?.kodeUnras || detail?.protestId || "UNRAS";
+      setItems((prev) =>
+        mergeMarqueeItems(prev, [
+          {
+            id: `outbound-warn:${detail?.protestId || label}:${sync.status || "skipped"}`,
+            severity: "warning",
+            message: `Sinkronisasi Excel ${label} dilewati (${sync.status || "skipped"})`,
+            timestamp: new Date().toISOString()
+          }
+        ])
+      );
+    };
+
+    window.addEventListener("scc-protest-edit-failed", handleEditFailed);
+    window.addEventListener("scc-protest-saved", handleProtestSaved);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("scc-protest-edit-failed", handleEditFailed);
+      window.removeEventListener("scc-protest-saved", handleProtestSaved);
+    };
+  }, []);
+
+  const hasItems = items.length > 0;
+  const topSeverity = items[0]?.severity;
+  const dotClass = !hasItems
+    ? "bg-slate-500"
+    : topSeverity === "critical"
+    ? "bg-red-400"
+    : topSeverity === "warning"
+    ? "bg-amber-400"
+    : "bg-cyan-400";
+
+  const combinedText = items.map((item) => item.message).join("  •  ");
+
+  return (
+    <div
+      data-testid="sidebar-intelligence-marquee"
+      tabIndex={0}
+      aria-live="polite"
+      className="group relative h-7 px-2 rounded-md bg-[#071122] border border-slate-800/80 flex items-center gap-1.5 overflow-hidden focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60"
+      title={hasItems ? combinedText : MARQUEE_EMPTY_TEXT}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+      {!hasItems ? (
+        <span className="text-[10px] font-medium text-slate-400 truncate">
+          {MARQUEE_EMPTY_TEXT}
+        </span>
+      ) : prefersReducedMotion ? (
+        <span className="text-[10px] font-medium text-cyan-200/90 truncate">
+          {combinedText}
+        </span>
+      ) : (
+        <div className="flex-1 min-w-0 overflow-hidden">
+          <div className="ee-sidebar-marquee-track whitespace-nowrap text-[10px] font-medium text-cyan-200/90 inline-block">
+            {combinedText}
+          </div>
+          <style jsx>{`
+            .ee-sidebar-marquee-track {
+              padding-left: 100%;
+              animation: ee-sidebar-marquee 24s linear infinite;
+            }
+            .group:hover .ee-sidebar-marquee-track,
+            .group:focus-within .ee-sidebar-marquee-track {
+              animation-play-state: paused;
+            }
+            @keyframes ee-sidebar-marquee {
+              0% {
+                transform: translateX(0);
+              }
+              100% {
+                transform: translateX(-100%);
+              }
+            }
+          `}</style>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Breathing Navbar (adapted from Framer zaglB4 + NavLinkPill).
  * Floating obsidian glass shell with restrained ambient horizontal drift,
@@ -398,6 +547,9 @@ export function ResponsiveHeader({
               </p>
             </div>
           </Link>
+
+          {/* Compact Global Intelligence Marquee */}
+          <LiveIntelligenceMarquee prefersReducedMotion={prefersReducedMotion} />
 
           {/* Navigation */}
           <nav aria-label="Menu Sidebar" className="space-y-1">
