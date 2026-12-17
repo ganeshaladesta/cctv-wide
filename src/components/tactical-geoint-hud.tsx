@@ -1,21 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import {
-  ShieldAlert,
-  Building2,
-  Crosshair,
-  Radar,
-  Radio,
-  X,
-  Navigation,
-  Video,
-  Play,
-  Layers,
-  MapPin,
-  AlertTriangle,
-  Info
-} from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import { BIOffice } from "@/lib/types/bi-offices";
 import { ProtestEvent } from "@/lib/types/protests";
 import { Camera, CompactMarker } from "@/lib/types";
@@ -221,7 +207,7 @@ export function TacticalGeoIntHud({
       <div className="px-3 py-2.5 sm:px-4 sm:py-3 bg-gradient-to-r from-blue-950/80 via-[#0C1424] to-[#080D18] border-b border-blue-500/25 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="p-1.5 rounded-lg bg-blue-500/15 border border-blue-400/30 text-blue-400 shrink-0">
-            {isOffice ? <Building2 className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4 text-red-400" />}
+            {isOffice ? <FuseMorphIcon name="provinces" size={16} /> : <FuseMorphIcon name="shield-alert" size={16} className="text-red-400" />}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -242,7 +228,7 @@ export function TacticalGeoIntHud({
           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           title="Tutup Tactical HUD"
         >
-          <X className="w-4 h-4" />
+          <FuseMorphIcon name="close" size={16} />
         </button>
       </div>
 
@@ -252,7 +238,7 @@ export function TacticalGeoIntHud({
         <div className="p-3 bg-[#0B101D] border border-slate-800 rounded-xl space-y-2">
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-blue-400" />
+              <FuseMorphIcon name="map-pin" size={14} className="text-blue-400" />
               {isOffice ? office?.office_type : protest?.kode_unras || protest?.id_kejadian}
             </span>
             <span className="font-mono text-[10px] text-slate-400">
@@ -304,13 +290,17 @@ export function TacticalGeoIntHud({
           }`}>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Radar className={`w-3.5 h-3.5 shrink-0 ${
-                  proximityInfo.threatLevel === "CRITICAL"
-                    ? "text-red-400 animate-spin"
-                    : proximityInfo.threatLevel === "WARNING"
-                    ? "text-amber-400"
-                    : "text-blue-400"
-                }`} />
+                <FuseMorphIcon
+                  name="radar"
+                  size={14}
+                  className={`shrink-0 ${
+                    proximityInfo.threatLevel === "CRITICAL"
+                      ? "text-red-400 animate-spin"
+                      : proximityInfo.threatLevel === "WARNING"
+                      ? "text-amber-400"
+                      : "text-blue-400"
+                  }`}
+                />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-white truncate">
                   {isOffice ? "PROKSIMITAS UNRAS TERDEKAT" : "JARAK KE KANTOR BI TERDEKAT"}
                 </span>
@@ -373,7 +363,7 @@ export function TacticalGeoIntHud({
         <div className="p-3 bg-[#0B101D] border border-slate-800 rounded-xl space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-white flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
+              <FuseMorphIcon name="layers" size={14} className="text-blue-400" />
               {isOffice ? "Radius Perimeter Pengamanan BI" : "Radius Perimeter Aksi Unras"}
             </span>
             {isOffice ? (
@@ -445,7 +435,7 @@ export function TacticalGeoIntHud({
         <div className="p-3 bg-[#0B101D] border border-slate-800 rounded-xl space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-white flex items-center gap-1.5">
-              <Video className="w-3.5 h-3.5 text-emerald-400" />
+              <FuseMorphIcon name="video" size={14} className="text-emerald-400" />
               CCTV Terdeteksi ({nearbyCameras.length})
             </span>
             <span className="text-[10px] text-slate-400">
@@ -484,7 +474,7 @@ export function TacticalGeoIntHud({
                       className="px-2 py-1 rounded bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600 hover:text-white transition-all text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
                       title="Putar CCTV ini"
                     >
-                      <Play className="w-2.5 h-2.5 fill-current" />
+                      <FuseMorphIcon name="cctv-play" size={10} className="fill-current" />
                       <span>Putar</span>
                     </button>
                   )}
@@ -506,7 +496,7 @@ export function TacticalGeoIntHud({
           }}
           className="text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 cursor-pointer"
         >
-          <Crosshair className="w-3.5 h-3.5" />
+          <FuseMorphIcon name="crosshair" size={14} />
           <span>Pusatkan Peta</span>
         </button>
 

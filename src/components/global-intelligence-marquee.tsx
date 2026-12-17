@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Activity, Layers, Radio, Video } from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 import {
   formatWibTimestamp,
@@ -55,11 +55,11 @@ export function GlobalIntelligenceMarquee({
   const renderTelemetryPill = (item: MarqueeTelemetryItem) => {
     const icon =
       item.group === "cctv" ? (
-        <Video className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <FuseMorphIcon name="video" size={14} className="text-emerald-400 shrink-0" />
       ) : item.group === "region" ? (
-        <Layers className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+        <FuseMorphIcon name="layers" size={14} className="text-sky-400 shrink-0" />
       ) : (
-        <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+        <FuseMorphIcon name="unras" size={14} className="text-cyan-400 shrink-0" />
       );
 
     const accentColor =
@@ -213,12 +213,14 @@ export function GlobalIntelligenceMarquee({
     >
       <div className="group max-w-[1600px] mx-auto h-9 px-2.5 rounded-xl bg-[#060f1f]/90 border border-sky-500/20 flex items-center gap-2.5 overflow-hidden">
         <div className="inline-flex items-center gap-1.5 shrink-0 pr-2 border-r border-slate-800">
-          <Radio
-            className={`w-3.5 h-3.5 ${
+          <FuseMorphIcon
+            name="status-radio"
+            size={14}
+            className={
               hasEvents && topPriority === "CRITICAL"
                 ? "text-red-400"
                 : "text-cyan-400"
-            }`}
+            }
           />
           <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
             LIVE INTELLIGENCE

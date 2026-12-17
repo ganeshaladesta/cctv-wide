@@ -2,22 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  BarChart3,
-  Calendar,
-  CheckCircle2,
-  Compass,
-  Heart,
-  Layers,
-  Radio,
-  RefreshCw,
-  ShieldAlert,
-  Users,
-  Video
-} from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import { Camera, DashboardStats } from "@/lib/types";
 import {
   DailyUnrasSituationOverview,
@@ -279,7 +264,7 @@ export function SecurityIntelligenceOverview({
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 px-3 py-1.5 text-xs font-mono text-slate-200">
-            <Calendar className="w-3.5 h-3.5 text-sky-400" />
+            <FuseMorphIcon name="calendar" size={14} className="text-sky-400" />
             <span>{operationalDate} WIB</span>
           </span>
         </div>
@@ -296,7 +281,7 @@ export function SecurityIntelligenceOverview({
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-sky-300">
             <span>TOTAL KEGIATAN UNRAS</span>
-            <ShieldAlert className="w-4 h-4 text-sky-400 shrink-0" />
+            <FuseMorphIcon name="shield-alert" size={16} className="text-sky-400 shrink-0" />
           </div>
           <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
@@ -335,7 +320,7 @@ export function SecurityIntelligenceOverview({
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-red-300">
             <span>UNRAS BERLANGSUNG</span>
-            <Radio className={`w-4 h-4 shrink-0 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"}`} />
+            <FuseMorphIcon name="status-radio" size={16} className={`shrink-0 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"}`} />
           </div>
           <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
@@ -374,7 +359,7 @@ export function SecurityIntelligenceOverview({
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
             <span>UNRAS TERJADWAL</span>
-            <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
+            <FuseMorphIcon name="calendar" size={16} className="text-amber-400 shrink-0" />
           </div>
           <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
@@ -409,7 +394,7 @@ export function SecurityIntelligenceOverview({
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-300">
             <span>UNRAS SELESAI</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <FuseMorphIcon name="check-circle" size={16} className="text-emerald-400 shrink-0" />
           </div>
           <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
@@ -444,7 +429,7 @@ export function SecurityIntelligenceOverview({
         >
           <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
             <span>ESTIMASI MASSA</span>
-            <Users className="w-4 h-4 text-cyan-400 shrink-0" />
+            <FuseMorphIcon name="users" size={16} className="text-cyan-400 shrink-0" />
           </div>
           <div className={`${isCompactFullscreen ? "mt-1" : "mt-2"} flex items-end justify-between gap-2`}>
             <div className="min-w-0">
@@ -479,7 +464,7 @@ export function SecurityIntelligenceOverview({
           <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-3.5 gap-2.5 xl:flex-1 xl:min-h-0"} flex flex-col`}>
             <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5">
-                <Compass className="w-4 h-4 text-sky-400 shrink-0" />
+                <FuseMorphIcon name="compass" size={16} className="text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                     PETA SITUASI UNJUK RASA
@@ -496,7 +481,7 @@ export function SecurityIntelligenceOverview({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-sky-300 transition-colors cursor-pointer"
               >
                 <span>Buka Peta Interaktif</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <FuseMorphIcon name="arrow-right" size={14} />
               </button>
             </div>
 
@@ -509,7 +494,7 @@ export function SecurityIntelligenceOverview({
           <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <Video className="w-4 h-4 text-sky-400 shrink-0" />
+                <FuseMorphIcon name="video" size={16} className="text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                     MONITORING CCTV
@@ -525,7 +510,7 @@ export function SecurityIntelligenceOverview({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:text-cyan-300 transition-colors cursor-pointer"
               >
                 <span>Lihat Multi-View</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <FuseMorphIcon name="arrow-right" size={14} />
               </button>
             </div>
 
@@ -553,7 +538,7 @@ export function SecurityIntelligenceOverview({
                 className="rounded-xl border border-red-500/25 bg-red-950/20 px-4 py-6 text-center space-y-2.5"
               >
                 <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-red-500/15 border border-red-500/25 text-red-400">
-                  <AlertTriangle className="w-4 h-4" />
+                  <FuseMorphIcon name="status-alert" size={16} />
                 </div>
                 <p className="text-xs font-semibold text-white">
                   Gagal memuat kamera CCTV favorit ({favoritesError})
@@ -563,7 +548,7 @@ export function SecurityIntelligenceOverview({
                   onClick={() => setFavoritesRetryTick((t) => t + 1)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="refresh" size={14} />
                   <span>Coba Lagi</span>
                 </button>
               </div>
@@ -573,7 +558,7 @@ export function SecurityIntelligenceOverview({
                 className="rounded-xl border border-sky-500/15 bg-[#050a14]/70 px-4 py-6 text-center space-y-2.5"
               >
                 <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400">
-                  <Heart className="w-4 h-4" />
+                  <FuseMorphIcon name="favorites" size={16} />
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-white">
@@ -588,7 +573,7 @@ export function SecurityIntelligenceOverview({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-semibold text-sky-300 transition-colors"
                 >
                   <span>Buka Favorite CCTV</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="arrow-right" size={14} />
                 </Link>
               </div>
             ) : (
@@ -639,7 +624,7 @@ export function SecurityIntelligenceOverview({
           {/* INTELLIGENCE FEED */}
           <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 gap-1.5" : "p-4 gap-2.5"} flex flex-col`}>
             <div className="flex items-center gap-2.5 shrink-0">
-              <Radio className="w-4 h-4 text-sky-400 shrink-0" />
+              <FuseMorphIcon name="status-radio" size={16} className="text-sky-400 shrink-0" />
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                   LAPORAN KEGIATAN UNRAS
@@ -751,7 +736,7 @@ export function SecurityIntelligenceOverview({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:text-cyan-300 transition-colors cursor-pointer"
               >
                 <span>Lihat Semua Pembaruan</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <FuseMorphIcon name="arrow-right" size={14} />
               </button>
             </div>
           </div>
@@ -760,7 +745,7 @@ export function SecurityIntelligenceOverview({
           <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
+                <FuseMorphIcon name="analytics" size={16} className="text-sky-400 shrink-0" />
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                     AKTIVITAS TERKINI
@@ -839,7 +824,7 @@ export function SecurityIntelligenceOverview({
           {/* SYSTEM HEALTH */}
           <div className={`rounded-2xl ee-tech-panel ${isCompactFullscreen ? "p-2.5 space-y-1.5" : "p-4 space-y-3"} shrink-0`}>
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-sky-400 shrink-0" />
+              <FuseMorphIcon name="layers" size={16} className="text-sky-400 shrink-0" />
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                   SYSTEM HEALTH

@@ -490,46 +490,47 @@ export function ResponsiveHeader({
                 ))}
               </div>
 
-              {/* Right Desktop Status & Actions (xl+) */}
-              <div className="hidden xl:flex items-center gap-2 shrink-0">
+              {/* Right Header Utilities: Single WorldClock + Desktop Actions / Mobile Menu */}
+              <div className="flex items-center gap-2 shrink-0">
                 <WorldClock />
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ee-badge-healthy text-[10px] font-mono font-bold uppercase tracking-wider">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <span>ALL SYSTEMS OPERATIONAL</span>
-                </span>
-                {rightActions}
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  title="Keluar dari Sesi"
-                  data-testid="header-logout-button"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
-                >
-                  <FuseMorphIcon name="logout" size={14} />
-                  <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
-                </button>
-              </div>
+                <div className="hidden xl:flex items-center gap-2 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ee-badge-healthy text-[10px] font-mono font-bold uppercase tracking-wider">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span>ALL SYSTEMS OPERATIONAL</span>
+                  </span>
+                  {rightActions}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    title="Keluar dari Sesi"
+                    data-testid="header-logout-button"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
+                  >
+                    <FuseMorphIcon name="logout" size={14} />
+                    <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
+                  </button>
+                </div>
 
-            {/* Mobile/Tablet World Clock & Hamburger (< xl) */}
-            <div className="xl:hidden flex items-center gap-2 shrink-0">
-              <WorldClock className="text-[10px] px-2 py-0.5" />
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.92 }}
-                aria-label="Toggle Menu Navigasi"
-                aria-expanded={mobileMenuOpen}
-                data-testid="mobile-menu-toggle"
-                onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-[var(--border-default)] text-[#F3F6FB] shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
-              >
-                {mobileMenuOpen ? (
-                  <FuseMorphIcon name="close" size={20} className="text-white" />
-                ) : (
-                  <FuseMorphIcon name="menu" size={20} />
-                )}
-              </motion.button>
-            </div>
+                {/* Mobile/Tablet Hamburger (< xl) */}
+                <div className="xl:hidden flex items-center shrink-0">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.92 }}
+                    aria-label="Toggle Menu Navigasi"
+                    aria-expanded={mobileMenuOpen}
+                    data-testid="mobile-menu-toggle"
+                    onClick={() => setMobileMenuOpen((prev) => !prev)}
+                    className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-[var(--border-default)] text-[#F3F6FB] shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                  >
+                    {mobileMenuOpen ? (
+                      <FuseMorphIcon name="close" size={20} className="text-white" />
+                    ) : (
+                      <FuseMorphIcon name="menu" size={20} />
+                    )}
+                  </motion.button>
+                </div>
+              </div>
           </div>
 
           {/* Mobile/Tablet Breadcrumb Row (< xl) */}

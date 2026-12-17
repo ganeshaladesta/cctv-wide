@@ -1,19 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Video,
-  CheckCircle2,
-  XCircle,
-  Globe2,
-  ShieldAlert,
-  Flame,
-  Users,
-  Activity,
-  Layers,
-  Clock,
-  Eye
-} from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import { DashboardStats } from "@/lib/types";
 import { ProtestStats, ProtestEvent, DailyUnrasSituationOverview } from "@/lib/types/protests";
 import { normalizeProtestStatus } from "@/lib/unras-helpers";
@@ -123,7 +111,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Aksi Berlangsung Hari Ini</span>
-              <Flame className={`w-3.5 h-3.5 ${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"} shrink-0`} />
+              <FuseMorphIcon name="flame" size={14} className={`${ongoingCount > 0 ? "text-red-400 animate-pulse" : "text-slate-400"} shrink-0`} />
             </div>
             <p className={`text-base sm:text-lg font-extrabold mt-1 font-mono tabular-nums truncate ${ongoingCount > 0 ? "text-red-400" : "text-white"}`}>
               {ongoingCount} <span className="text-xs font-normal text-[#98A4B8]">Titik</span>
@@ -145,7 +133,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Pemantauan & Terjadwal</span>
-              <ShieldAlert className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
+              <FuseMorphIcon name="shield-alert" size={14} className="text-purple-400 group-hover:scale-110 transition-transform shrink-0" />
             </div>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-purple-400">
@@ -170,7 +158,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Estimasi Massa Hari Ini</span>
-              <Users className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
+              <FuseMorphIcon name="users" size={14} className="text-blue-400 group-hover:scale-110 transition-transform shrink-0" />
             </div>
             <p className="text-base sm:text-lg font-extrabold mt-1 font-mono tabular-nums text-amber-300 truncate">
               {totalCrowd > 0
@@ -192,7 +180,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Total CCTV Nasional</span>
-              <Video className="w-3.5 h-3.5 text-[#60A5FA] group-hover:scale-110 transition-transform shrink-0" />
+              <FuseMorphIcon name="video" size={14} className="text-[#60A5FA] group-hover:scale-110 transition-transform shrink-0" />
             </div>
             <p className="text-base sm:text-lg font-extrabold mt-1 font-mono tabular-nums text-[#F3F6FB] truncate">
               {cctvStats.total_cameras.toLocaleString("id-ID")}
@@ -212,7 +200,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Kamera Online (Aktif)</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+              <FuseMorphIcon name="check-circle" size={14} className="text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
             </div>
             <p className="text-base sm:text-lg font-extrabold mt-1 font-mono tabular-nums text-emerald-400 truncate">
               {cctvStats.online_cameras.toLocaleString("id-ID")}
@@ -232,7 +220,7 @@ export function ExecutiveKpiStrip({
           >
             <div className="flex items-center justify-between gap-1 text-[11px] text-[#98A4B8]">
               <span className="truncate">Kamera Gangguan / Offline</span>
-              <XCircle className="w-3.5 h-3.5 text-red-400 group-hover:scale-110 transition-transform shrink-0" />
+              <FuseMorphIcon name="x-circle" size={14} className="text-red-400 group-hover:scale-110 transition-transform shrink-0" />
             </div>
             <p className="text-base sm:text-lg font-extrabold mt-1 font-mono tabular-nums text-red-400 truncate">
               {cctvStats.offline_cameras.toLocaleString("id-ID")}

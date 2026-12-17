@@ -15,11 +15,26 @@ export function formatJakarta24Hour(date: Date, timeZone = "Asia/Jakarta"): stri
       timeZone,
       hour: "2-digit",
       minute: "2-digit",
+      second: "2-digit",
       hour12: false
     }).format(date);
-    return formatted.replace(".", ":");
+    return formatted.replace(/\./g, ":");
   } catch {
-    return "--:--";
+    return "--:--:--";
+  }
+}
+
+export function formatJakartaFullDate(date: Date, timeZone = "Asia/Jakarta"): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    }).format(date);
+  } catch {
+    return "---";
   }
 }
 
@@ -33,25 +48,36 @@ export function WorldClock({
   className = ""
 }: WorldClockProps) {
   const [mounted, setMounted] = useState(false);
-  const [timeText, setTimeText] = useState<string>("--:--");
+  const [timeText, setTimeText] = useState<string>("--:--:--");
+  const [dateText, setDateText] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
-    const update = () => setTimeText(formatJakarta24Hour(new Date(), timeZone));
+    const update = () => {
+      const now = new Date();
+      setTimeText(formatJakarta24Hour(now, timeZone));
+      setDateText(formatJakartaFullDate(now, timeZone));
+    };
     update();
-    const timer = setInterval(update, 15000);
+    const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [timeZone]);
 
   return (
-    <span
+    <div
       data-testid="header-world-clock"
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#060f1f]/80 border border-sky-500/20 text-[11px] font-mono text-slate-200 tabular-nums shrink-0 ${className}`}
-      title={`Waktu Operasional (${timeZone})`}
+      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#060f1f]/80 border border-sky-500/20 text-[11px] text-slate-200 tabular-nums shrink-0 ${className}`}
+      title={mounted && dateText ? `${dateText} • ${timeText} ${label} (${timeZone})` : `Waktu Operasional (${timeZone})`}
     >
-      <FuseMorphIcon name="clock" size={13} className="text-cyan-400" />
-      <span>{mounted ? `${timeText} ${label}` : `--:-- ${label}`}</span>
-    </span>
+      <FuseMorphIcon name="clock" size={13} className="text-cyan-400 shrink-0" />
+      <span className="hidden sm:inline text-slate-300 font-medium truncate max-w-[200px]" data-testid="header-world-clock-date">
+        {mounted ? dateText : "---"}
+      </span>
+      <span className="hidden sm:inline text-slate-600" aria-hidden="true">•</span>
+      <span className="font-mono font-semibold text-cyan-100" data-testid="header-world-clock-time">
+        {mounted ? `${timeText} ${label}` : `--:--:-- ${label}`}
+      </span>
+    </div>
   );
 }
 

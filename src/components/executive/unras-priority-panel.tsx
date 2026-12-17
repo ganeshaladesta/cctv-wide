@@ -1,30 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import {
-  ShieldAlert,
-  Flame,
-  Clock,
-  Video,
-  MapPin,
-  Users,
-  ExternalLink,
-  ChevronRight,
-  Filter,
-  Grid,
-  Search,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  Calendar,
-  Layers,
-  ChevronLeft,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  RefreshCw,
-  CalendarDays
-} from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import {
   ProtestEvent,
   ProtestStatus,
@@ -343,7 +320,7 @@ export function UnrasPriorityPanel({
                 : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
+            <FuseMorphIcon name="shield-alert" size={14} className="text-amber-300" />
             <span>Prioritas Situasi UNRAS</span>
             {ongoingCount > 0 && (
               <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />
@@ -359,7 +336,7 @@ export function UnrasPriorityPanel({
                 : "text-[#98A4B8] hover:text-white hover:bg-white/5"
             }`}
           >
-            <Video className="w-3.5 h-3.5 text-blue-300" />
+            <FuseMorphIcon name="video" size={14} className="text-blue-300" />
             <span>Direktori CCTV ({totalMatchingCameras.toLocaleString("id-ID")})</span>
           </button>
         </div>
@@ -379,7 +356,7 @@ export function UnrasPriorityPanel({
             {/* Operational Date Bar */}
             <div className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-[#0F141F] border border-[var(--border-subtle)] text-xs">
               <div className="flex items-center gap-1.5 min-w-0">
-                <CalendarDays className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <FuseMorphIcon name="calendar-days" size={14} className="text-blue-400 shrink-0" />
                 <span className="text-[11px] font-bold text-white uppercase tracking-wider font-mono truncate">
                   {selectedDate === todayWib ? "Hari Ini (Operasional)" : selectedDate}
                 </span>
@@ -401,7 +378,7 @@ export function UnrasPriorityPanel({
                   className="p-1 rounded-lg text-[#98A4B8] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
                   title="Hari Sebelumnya"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="chevron-left" size={14} />
                 </button>
                 <input
                   type="date"
@@ -415,7 +392,7 @@ export function UnrasPriorityPanel({
                   className="p-1 rounded-lg text-[#98A4B8] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
                   title="Hari Berikutnya"
                 >
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="chevron-right" size={14} />
                 </button>
                 <button
                   type="button"
@@ -430,7 +407,7 @@ export function UnrasPriorityPanel({
                   className="p-1 rounded-lg text-[#98A4B8] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
                   title="Muat Ulang Situasi"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingDailyOverview || loadingPanelEvents ? "animate-spin text-blue-400" : ""}`} />
+                  <FuseMorphIcon name="refresh" size={14} className={loadingDailyOverview || loadingPanelEvents ? "animate-spin text-blue-400" : ""} />
                 </button>
               </div>
             </div>
@@ -486,7 +463,7 @@ export function UnrasPriorityPanel({
                     : "bg-[#111622] text-[#98A4B8] hover:text-white border border-white/5"
                 }`}
               >
-                <Calendar className="w-3 h-3" />
+                <FuseMorphIcon name="calendar" size={12} />
                 <span>Hari Ini ({todayCount})</span>
               </button>
 
@@ -499,7 +476,7 @@ export function UnrasPriorityPanel({
                     : "bg-red-950/40 text-red-300 hover:text-white border border-red-500/20"
                 }`}
               >
-                <Flame className="w-3 h-3 text-red-400" />
+                <FuseMorphIcon name="flame" size={12} className="text-red-400" />
                 <span>Ongoing ({ongoingCount})</span>
               </button>
 
@@ -530,7 +507,7 @@ export function UnrasPriorityPanel({
 
             {/* In-Panel Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#98A4B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <FuseMorphIcon name="search" size={14} className="text-[#98A4B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={unrasSearchQuery}
@@ -545,7 +522,7 @@ export function UnrasPriorityPanel({
           <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)] p-2 space-y-2">
             {prioritizedEvents.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#657287] p-4">
-                <ShieldAlert className="w-8 h-8 mx-auto mb-2 opacity-30 text-blue-400" />
+                <FuseMorphIcon name="shield-alert" size={32} className="mx-auto mb-2 opacity-30 text-blue-400" />
                 <span>Tidak ada aksi unjuk rasa yang cocok dengan kriteria filter saat ini.</span>
               </div>
             ) : (
@@ -635,14 +612,14 @@ export function UnrasPriorityPanel({
 
                     {/* Location */}
                     <p className="text-[11px] text-[#98A4B8] truncate mt-1 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-red-400 shrink-0" />
+                      <FuseMorphIcon name="map-pin" size={12} className="text-red-400 shrink-0" />
                       <span>{event.lokasi} • {event.kota_kabupaten}, {event.provinsi}</span>
                     </p>
 
                     {/* Crowd & Involved Elements */}
                     <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                       <div className="flex items-center gap-1.5 text-[#C5D0E3]">
-                        <Users className="w-3 h-3 text-amber-400 shrink-0" />
+                        <FuseMorphIcon name="users" size={12} className="text-amber-400 shrink-0" />
                         <span>
                           Massa: <strong className="text-white font-mono">{crowd ? `±${crowd.toLocaleString("id-ID")}` : "Belum terdata"}</strong> org
                         </span>
@@ -661,9 +638,9 @@ export function UnrasPriorityPanel({
                                     : "bg-blue-500/10 text-blue-300"
                                 }`}
                               >
-                                {pt.crowd_trend === "up" && <TrendingUp className="w-2.5 h-2.5" />}
-                                {pt.crowd_trend === "down" && <TrendingDown className="w-2.5 h-2.5" />}
-                                {pt.crowd_trend === "stable" && <Minus className="w-2.5 h-2.5" />}
+                                {pt.crowd_trend === "up" && <FuseMorphIcon name="trending-up" size={10} />}
+                                {pt.crowd_trend === "down" && <FuseMorphIcon name="trending-down" size={10} />}
+                                {pt.crowd_trend === "stable" && <FuseMorphIcon name="minus" size={10} />}
                                 <span>{pt.crowd_change_delta ? (pt.crowd_change_delta > 0 ? `+${pt.crowd_change_delta}` : `${pt.crowd_change_delta}`) : "Tetap"}</span>
                               </span>
                             );
@@ -688,7 +665,7 @@ export function UnrasPriorityPanel({
                             : "bg-amber-500/10 text-amber-400/80 border border-amber-500/20"
                         }`}
                       >
-                        <Video className="w-2.5 h-2.5" />
+                        <FuseMorphIcon name="video" size={10} />
                         <span>{cctvCount > 0 ? `${cctvCount} CCTV Tertaut` : "Belum Ada CCTV"}</span>
                       </span>
                     </div>
@@ -716,7 +693,7 @@ export function UnrasPriorityPanel({
                                   >
                                     <div className="flex items-center justify-between gap-1 text-[11px]">
                                       <div className="flex items-center gap-1.5 min-w-0">
-                                        <MapPin className="w-3 h-3 text-red-400 shrink-0" />
+                                        <FuseMorphIcon name="map-pin" size={12} className="text-red-400 shrink-0" />
                                         <span className="font-semibold text-[#E2E8F0] truncate" title={pt.point_name}>
                                           {pt.point_name}
                                         </span>
@@ -737,18 +714,18 @@ export function UnrasPriorityPanel({
                                     {/* Point Crowd & Trend */}
                                     <div className="flex items-center justify-between text-[10px] text-[#98A4B8] font-mono">
                                       <div className="flex items-center gap-1.5">
-                                        <Users className="w-2.5 h-2.5 text-amber-400" />
+                                        <FuseMorphIcon name="users" size={10} className="text-amber-400" />
                                         <span className="text-white font-bold">
                                           ±{(pt.current_crowd_total || 0).toLocaleString("id-ID")} org
                                         </span>
                                         {pt.crowd_trend === "up" && (
                                           <span className="text-emerald-400 font-bold flex items-center">
-                                            <TrendingUp className="w-2.5 h-2.5" /> +{pt.crowd_change_delta}
+                                            <FuseMorphIcon name="trending-up" size={10} /> +{pt.crowd_change_delta}
                                           </span>
                                         )}
                                         {pt.crowd_trend === "down" && (
                                           <span className="text-red-400 font-bold flex items-center">
-                                            <TrendingDown className="w-2.5 h-2.5" /> {pt.crowd_change_delta}
+                                            <FuseMorphIcon name="trending-down" size={10} /> {pt.crowd_change_delta}
                                           </span>
                                         )}
                                         {pt.crowd_trend === "stable" && (
@@ -758,7 +735,7 @@ export function UnrasPriorityPanel({
 
                                       {pt.last_observation_at && (
                                         <span className="text-[9px] text-[#64748B] flex items-center gap-0.5">
-                                          <Clock className="w-2.5 h-2.5" />
+                                          <FuseMorphIcon name="clock" size={10} />
                                           {new Date(pt.last_observation_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB
                                         </span>
                                       )}
@@ -794,7 +771,7 @@ export function UnrasPriorityPanel({
                                           className="px-2 py-0.5 rounded text-[9px] font-bold bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 transition-colors flex items-center gap-1 cursor-pointer"
                                           title={`Buka Multi-View CCTV titik ${pt.point_name}`}
                                         >
-                                          <Video className="w-2.5 h-2.5 text-emerald-400" />
+                                          <FuseMorphIcon name="video" size={10} className="text-emerald-400" />
                                           <span>Pantau CCTV Titik ({ptCctvCount})</span>
                                         </button>
                                       </div>
@@ -877,7 +854,7 @@ export function UnrasPriorityPanel({
                             className="px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-600/25 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 transition-colors flex items-center gap-1 cursor-pointer"
                             title="Buka Pemantauan Multi-View CCTV Aksi Ini"
                           >
-                            <Grid className="w-2.5 h-2.5 text-emerald-400" />
+                            <FuseMorphIcon name="grid" size={10} className="text-emerald-400" />
                             <span>Multi-View ({cctvCount})</span>
                           </button>
                         )}
@@ -888,7 +865,7 @@ export function UnrasPriorityPanel({
                           className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors flex items-center gap-1 cursor-pointer shadow-sm"
                         >
                           <span>Detail</span>
-                          <ChevronRight className="w-3 h-3" />
+                          <FuseMorphIcon name="chevron-right" size={12} />
                         </button>
                       </div>
                     </div>
@@ -906,7 +883,7 @@ export function UnrasPriorityPanel({
               className="w-full py-2 px-3 rounded-xl bg-[#161D2B] hover:bg-blue-600 text-xs font-semibold text-white transition-all border border-[var(--border-default)] hover:border-blue-400 flex items-center justify-center gap-2 cursor-pointer group"
             >
               <span>Buka Modul Pantauan UNRAS Lengkap</span>
-              <ExternalLink className="w-3.5 h-3.5 text-blue-400 group-hover:text-white transition-colors" />
+              <FuseMorphIcon name="cctv-external" size={14} className="text-blue-400 group-hover:text-white transition-colors" />
             </button>
           </div>
         </div>
@@ -991,7 +968,7 @@ export function UnrasPriorityPanel({
               onClick={() => onPageChange?.(page - 1)}
               className="px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-sky-500/25 transition-colors"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <FuseMorphIcon name="chevron-left" size={14} />
             </button>
             <span className="text-[11px] text-slate-300 font-mono tabular-nums">
               Halaman {page} dari {totalPages}
@@ -1002,7 +979,7 @@ export function UnrasPriorityPanel({
               onClick={() => onPageChange?.(page + 1)}
               className="px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-sky-500/25 transition-colors"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <FuseMorphIcon name="chevron-right" size={14} />
             </button>
           </div>
         </div>
