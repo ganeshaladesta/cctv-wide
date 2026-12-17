@@ -64,6 +64,13 @@ import {
   COMMAND_CENTER_POLL_INTERVAL_MS,
   fetchProtestStatsCoalesced
 } from "@/lib/sync-status-poller";
+import { GlobalIntelligenceMarquee } from "@/components/global-intelligence-marquee";
+import {
+  buildSyncHealthMarqueeEvents,
+  diffUnrasEventsToMarquee,
+  GlobalIntelligenceEvent,
+  mergeAndSortIntelligenceEvents
+} from "@/lib/global-intelligence-marquee";
 
 const InteractiveMap = dynamic(() => import("@/components/interactive-map"), {
   ssr: false,
@@ -255,6 +262,8 @@ export default function CommandCenter({
   const [isProtestModalOpen, setIsProtestModalOpen] = useState(false);
   const [unrasMonitoringContext, setUnrasMonitoringContext] = useState<ProtestEvent | null>(null);
   const [protestReturnModalId, setProtestReturnModalId] = useState<string | null>(null);
+  const [intelligenceEvents, setIntelligenceEvents] = useState<GlobalIntelligenceEvent[]>([]);
+  const prevProtestEventsRef = useRef<ProtestEvent[]>([]);
 
   // Mutually Exclusive Camera Interaction State Machine
   const [cameraInteraction, setCameraInteraction] =
@@ -822,6 +831,137 @@ export default function CommandCenter({
     setIsProtestModalOpen(true);
   }, []);
 
+  // Feed Global Intelligence Marquee from existing Command Center events without extra Supabase polling
+  useEffect(() => {
+    const prev = prevProtestEventsRef.current;
+    prevProtestEventsRef.current = protestEvents;
+    if (prev.length === 0) return;
+    const diffs = diffUnrasEventsToMarquee(prev, protestEvents);
+    if (diffs.length > 0) {
+      setIntelligenceEvents((curr) => mergeAndSortIntelligenceEvents(curr, diffs));
+    }
+  }, [protestEvents]);
+
+  useEffect(() => {
+    if (isUnrasRoute) return;
+    let cancelled = false;
+
+    const loadRecentSyncHealth = async () => {
+      try {
+        const res = await fetch("/api/protests/sync-logs?limit=5", {
+          cache: "no-store",
+          credentials: "same-origin"
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled || !json?.success || !Array.isArray(json.data)) return;
+        const healthEvents = buildSyncHealthMarqueeEvents(json.data);
+        if (healthEvents.length > 0) {
+          setIntelligenceEvents((curr) =>
+            mergeAndSortIntelligenceEvents(curr, healthEvents)
+          );
+        }
+      } catch {}
+    };
+
+    void loadRecentSyncHealth();
+
+    const handleEditFailed = (e: Event) => {
+      const detail = (e as CustomEvent<{ protestId?: string; error?: string }>).detail;
+      if (!detail?.error) return;
+      const nowIso = new Date().toISOString();
+      setIntelligenceEvents((curr) =>
+        mergeAndSortIntelligenceEvents(curr, [
+          {
+            id: `sys-edit-fail:${detail.protestId || "unknown"}:${detail.error}`,
+            priority: "CRITICAL",
+            category: "SYSTEM HEALTH",
+            summary: `Gagal simpan UNRAS: ${detail.error}`,
+            source: "System Health",
+            occurredAt: nowIso,
+            receivedAt: nowIso,
+            href: "/unras",
+            protestId: detail.protestId || null
+          }
+        ])
+      );
+    };
+
+    const handleProtestSaved = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{
+          protestId?: string;
+          kodeUnras?: string;
+          outbound_sync?: { status?: string; skipped?: boolean; reason?: string };
+        }>
+      ).detail;
+      const sync = detail?.outbound_sync;
+      const label = detail?.kodeUnras || detail?.protestId || "UNRAS";
+      const nowIso = new Date().toISOString();
+
+      if (sync && (sync.skipped || sync.status === "failed")) {
+        setIntelligenceEvents((curr) =>
+          mergeAndSortIntelligenceEvents(curr, [
+            {
+              id: `sys-outbound:${detail?.protestId || label}:${sync.status || "skipped"}`,
+              priority: "HIGH",
+              category: "SYSTEM HEALTH",
+              summary: `Sinkronisasi Excel ${label} dilewati (${sync.status || "skipped"})`,
+              source: "Outbound Sync",
+              occurredAt: nowIso,
+              receivedAt: nowIso,
+              href: "/unras",
+              protestId: detail?.protestId || null
+            }
+          ])
+        );
+      } else if (detail?.protestId) {
+        setIntelligenceEvents((curr) =>
+          mergeAndSortIntelligenceEvents(curr, [
+            {
+              id: `op-saved:${detail.protestId}:${nowIso.slice(0, 16)}`,
+              priority: "INFO",
+              category: "OPERATIONAL ACTIVITY",
+              summary: `Pembaruan data ${label} disimpan oleh operator`,
+              source: "Operator Activity",
+              occurredAt: nowIso,
+              receivedAt: nowIso,
+              href: "/unras",
+              protestId: detail.protestId
+            }
+          ])
+        );
+      }
+    };
+
+    window.addEventListener("scc-protest-edit-failed", handleEditFailed);
+    window.addEventListener("scc-protest-saved", handleProtestSaved);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("scc-protest-edit-failed", handleEditFailed);
+      window.removeEventListener("scc-protest-saved", handleProtestSaved);
+    };
+  }, [isUnrasRoute]);
+
+  const handleSelectMarqueeEvent = useCallback(
+    (ev: GlobalIntelligenceEvent) => {
+      if (ev.protestId) {
+        setSelectedProtestForModal(ev.protestId);
+        setIsProtestModalOpen(true);
+        return;
+      }
+      if (ev.category === "GEOINT") {
+        navigateToTab("map");
+        return;
+      }
+      if (ev.href) {
+        router.push(ev.href);
+      }
+    },
+    [navigateToTab, router]
+  );
+
   const handleViewProtestOnMap = useCallback(
     (event: ProtestEvent) => {
       if (event.validated_lat !== null && event.validated_lng !== null) {
@@ -1050,6 +1190,14 @@ export default function CommandCenter({
         onSelectTab={navigateToTab}
         multiViewCount={multiViewCameras.length}
       />
+
+      {/* Global Intelligence Marquee (Command Center only, directly below page header) */}
+      {!isUnrasRoute && (
+        <GlobalIntelligenceMarquee
+          events={intelligenceEvents}
+          onSelectEvent={handleSelectMarqueeEvent}
+        />
+      )}
 
       {/* Command Center Workspace Tab Switcher (scoped to Command Center route) */}
       {!isUnrasRoute && (
