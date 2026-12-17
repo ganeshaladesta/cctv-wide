@@ -261,13 +261,6 @@ export function SecurityIntelligenceOverview({
             </p>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#091428]/90 px-3 py-1.5 text-xs font-mono text-slate-200">
-            <FuseMorphIcon name="calendar" size={14} className="text-sky-400" />
-            <span>{operationalDate} WIB</span>
-          </span>
-        </div>
       </div>
 
       {/* Row 1: Primary UNRAS Operational KPI Strip */}

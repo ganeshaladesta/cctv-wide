@@ -182,26 +182,17 @@ export function GlobalIntelligenceMarquee({
           {renderTelemetryPill(item)}
         </React.Fragment>
       ))}
-      {hasTelemetry && (
+      {hasTelemetry && hasEvents && (
         <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
       )}
-      {!hasEvents ? (
-        <span
-          data-testid="global-marquee-empty"
-          className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0A1324] border border-slate-800/80 text-[11px] text-slate-400 whitespace-nowrap shrink-0"
-        >
-          {GLOBAL_MARQUEE_EMPTY_TEXT}
-        </span>
-      ) : (
-        events.map((ev, idx) => (
-          <React.Fragment key={ev.id}>
-            {idx > 0 && (
-              <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
-            )}
-            {renderEventPill(ev)}
-          </React.Fragment>
-        ))
-      )}
+      {events.map((ev, idx) => (
+        <React.Fragment key={ev.id}>
+          {idx > 0 && (
+            <span aria-hidden="true" className="h-4 w-px bg-slate-800 shrink-0" />
+          )}
+          {renderEventPill(ev)}
+        </React.Fragment>
+      ))}
     </>
   );
 

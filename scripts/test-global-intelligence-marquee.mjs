@@ -208,8 +208,16 @@ test("11. Consolidated telemetry preserves Monitoring CCTV, Wilayah Terpantau, S
   assert.equal(brandingSrc.includes("sidebar-intelligence-marquee"), false);
   assert.equal(brandingSrc.includes("LiveIntelligenceMarquee"), false);
   assert.equal(overviewSrc.includes("Secondary Infrastructure Strip"), false);
+  assert.equal(overviewSrc.includes("{operationalDate} WIB"), false);
   assert.ok(overviewSrc.includes("TOTAL KEGIATAN UNRAS"));
   assert.ok(overviewSrc.includes("UNRAS SELESAI"));
   assert.ok(overviewSrc.includes("ESTIMASI MASSA"));
+
+  const marqueeSrc = fs.readFileSync(
+    path.join(process.cwd(), "src/components/global-intelligence-marquee.tsx"),
+    "utf8"
+  );
+  assert.equal((marqueeSrc.match(/global-marquee-empty/g) || []).length, 1);
+  assert.equal((marqueeSrc.match(/GLOBAL_MARQUEE_EMPTY_TEXT/g) || []).length, 2); // 1 import + 1 empty state render
 });
 
