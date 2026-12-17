@@ -2,19 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
-import {
-  Play,
-  Pause,
-  RotateCw,
-  Maximize2,
-  Volume2,
-  VolumeX,
-  ExternalLink,
-  AlertTriangle,
-  Radio,
-  Clock,
-  ShieldCheck
-} from "lucide-react";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
 import { Camera } from "@/lib/types";
 import { FavoritesButton } from "@/components/motion-ui";
 import {
@@ -591,7 +579,7 @@ export function CCTVPlayer({
       <div className="relative flex-1 w-full h-full flex items-center justify-center bg-black overflow-hidden">
         {!isVisible ? (
           <div className="text-xs text-[#98A4B8] flex flex-col items-center gap-1">
-            <Radio className="w-5 h-5 text-[#657287] animate-pulse" />
+            <FuseMorphIcon name="status-radio" size={20} className="text-[#657287] animate-pulse" />
             <span>Menunggu di layar...</span>
           </div>
         ) : activeProtocol === "EMBED" ? (
@@ -647,7 +635,7 @@ export function CCTVPlayer({
           )
         ) : activeProtocol === "WEBSOCKET" ? (
           <div className="flex flex-col items-center justify-center p-4 text-center">
-            <Radio className="w-8 h-8 text-[#10B981] mb-2 animate-pulse" />
+            <FuseMorphIcon name="status-radio" size={32} className="text-[#10B981] mb-2 animate-pulse" />
             <p className="text-xs text-[#F3F6FB] font-medium">
               Stream WebSocket JSMpeg ({camera.city_name})
             </p>
@@ -661,7 +649,7 @@ export function CCTVPlayer({
               className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3B82F6] hover:bg-[#60A5FA] text-xs font-semibold text-white transition-colors"
             >
               <span>Buka Portal Resmi</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <FuseMorphIcon name="cctv-external" size={14} />
             </a>
           </div>
         ) : (
@@ -690,9 +678,9 @@ export function CCTVPlayer({
         {(error || recoveryState.status === "RECONNECTING") && (
           <div className="absolute inset-0 z-10 bg-[#07090D]/92 p-4 flex flex-col items-center justify-center text-center">
             {recoveryState.status === "RECONNECTING" ? (
-              <RotateCw className="w-7 h-7 text-blue-400 mb-1.5 animate-spin" />
+              <FuseMorphIcon name="cctv-refresh" size={28} className="text-blue-400 mb-1.5 animate-spin" />
             ) : (
-              <AlertTriangle className="w-7 h-7 text-[#F59E0B] mb-1.5" />
+              <FuseMorphIcon name="status-alert" size={28} className="text-[#F59E0B] mb-1.5" />
             )}
             <p className="text-xs font-medium text-[#F3F6FB] max-w-xs">
               {recoveryState.status === "RECONNECTING"
@@ -714,7 +702,7 @@ export function CCTVPlayer({
                 onClick={handleRefresh}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#3B82F6] hover:bg-[#60A5FA] text-white text-xs font-medium transition-colors"
               >
-                <RotateCw className="w-3.5 h-3.5" />
+                <FuseMorphIcon name="cctv-refresh" size={14} />
                 <span>Retry Manual</span>
               </button>
               {rawStreamUrl.startsWith("http") && (
@@ -725,7 +713,7 @@ export function CCTVPlayer({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#161C2B] hover:bg-[#1C2436] border border-[var(--border-default)] text-[#E2E8F0] text-xs transition-colors"
                 >
                   <span>Buka Stream Langsung</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <FuseMorphIcon name="cctv-external" size={12} />
                 </a>
               )}
               <a
@@ -735,7 +723,7 @@ export function CCTVPlayer({
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#161C2B] hover:bg-[#1C2436] border border-[var(--border-default)] text-[#E2E8F0] text-xs transition-colors"
               >
                 <span>Portal Asli</span>
-                <ExternalLink className="w-3 h-3" />
+                <FuseMorphIcon name="cctv-external" size={12} />
               </a>
             </div>
           </div>
@@ -745,7 +733,7 @@ export function CCTVPlayer({
       {/* Bottom Controls & Attribution Bar */}
       <div className="z-20 px-2.5 py-1.5 bg-[#091326]/95 border-t border-sky-500/15 flex items-center justify-between gap-2 text-[11px] text-slate-300">
         <div className="flex items-center gap-1.5 min-w-0 truncate">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+          <FuseMorphIcon name="status-shield" size={14} className="text-[#60A5FA]" />
           <span className="truncate" title={camera.source_name}>
             Sumber: {camera.source_name}
           </span>
@@ -754,7 +742,7 @@ export function CCTVPlayer({
               data-testid="cctv-last-connected"
               className="hidden sm:inline-flex items-center gap-1 text-[10px] text-[#657287] ml-1"
             >
-              <Clock className="w-3 h-3" />
+              <FuseMorphIcon name="clock" size={12} />
               {recoveryState.lastConnectedAt
                 ? `Terhubung ${new Date(recoveryState.lastConnectedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
                 : new Date(camera.last_checked_at).toLocaleDateString("id-ID")}
@@ -780,9 +768,9 @@ export function CCTVPlayer({
                 className="p-1 rounded-md hover:bg-white/[0.08] text-[#E2E8F0] hover:text-white transition-colors"
               >
                 {isPlaying ? (
-                  <Pause className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="cctv-pause" size={14} />
                 ) : (
-                  <Play className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="cctv-play" size={14} />
                 )}
               </button>
               <button
@@ -793,9 +781,9 @@ export function CCTVPlayer({
                 className="p-1 rounded-md hover:bg-white/[0.08] text-[#E2E8F0] hover:text-white transition-colors"
               >
                 {isMuted ? (
-                  <VolumeX className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="cctv-mute" size={14} />
                 ) : (
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="cctv-unmute" size={14} />
                 )}
               </button>
             </>
@@ -807,7 +795,7 @@ export function CCTVPlayer({
             aria-label="Muat Ulang Stream"
             className="p-1 rounded-md hover:bg-white/[0.08] text-[#E2E8F0] hover:text-white transition-colors"
           >
-            <RotateCw className="w-3.5 h-3.5" />
+            <FuseMorphIcon name="cctv-refresh" size={14} />
           </button>
           <a
             href={camera.source_url}
@@ -817,7 +805,7 @@ export function CCTVPlayer({
             aria-label="Sumber Resmi"
             className="p-1 rounded-md hover:bg-white/[0.08] text-[#E2E8F0] hover:text-white transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <FuseMorphIcon name="cctv-external" size={14} />
           </a>
           <button
             type="button"
@@ -826,7 +814,7 @@ export function CCTVPlayer({
             aria-label="Layar Penuh"
             className="p-1 rounded-md hover:bg-white/[0.08] text-[#E2E8F0] hover:text-white transition-colors"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <FuseMorphIcon name="cctv-fullscreen" size={14} />
           </button>
           {onClose && (
             <button

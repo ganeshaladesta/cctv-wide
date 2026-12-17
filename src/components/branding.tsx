@@ -25,6 +25,8 @@ import { clearFavoritesUserCache, useFavorites, usePrefersReducedMotion } from "
 import { EagleEyesLogo } from "@/components/motion-ui";
 import { EASE_STANDARD, SPRINGS } from "@/lib/motion";
 import { clearAnalyticsCache } from "@/lib/analytics-cache";
+import { FuseMorphIcon } from "@/components/ui/fuse-morph-icon";
+import { WorldClock } from "@/components/ui/world-clock";
 
 export type DashboardTab =
   | "overview"
@@ -300,14 +302,14 @@ export function ResponsiveHeader({
     {
       href: "/",
       label: "Command Center",
-      icon: <MapIcon className="w-3.5 h-3.5" />,
+      icon: <FuseMorphIcon name="command-center" size={19} />,
       active: pathname === "/",
       testId: "header-link-command-center"
     },
     {
       href: "/unras",
       label: "Unjuk Rasa",
-      icon: <Activity className="w-3.5 h-3.5 text-amber-400" />,
+      icon: <FuseMorphIcon name="unras" size={19} className="text-amber-400" />,
       active: pathname?.startsWith("/unras"),
       testId: "header-link-unras"
     },
@@ -315,10 +317,12 @@ export function ResponsiveHeader({
       href: "/favorites",
       label: `Favorite CCTV (${favorites.length})`,
       icon: (
-        <Heart
-          className={`w-3.5 h-3.5 ${
+        <FuseMorphIcon
+          name="favorites"
+          size={19}
+          className={
             favorites.length > 0 ? "fill-[#60A5FA] text-[#60A5FA]" : ""
-          }`}
+          }
         />
       ),
       active: pathname?.startsWith("/favorites"),
@@ -327,21 +331,21 @@ export function ResponsiveHeader({
     {
       href: "/kamera",
       label: "38 Provinsi",
-      icon: <Building2 className="w-3.5 h-3.5" />,
+      icon: <FuseMorphIcon name="provinces" size={19} />,
       active: pathname?.startsWith("/kamera"),
       testId: "header-link-provinces"
     },
     {
       href: "/analytics",
       label: "Analisis & Infografis",
-      icon: <BarChart3 className="w-3.5 h-3.5 text-sky-400" />,
+      icon: <FuseMorphIcon name="analytics" size={19} className="text-sky-400" />,
       active: pathname?.startsWith("/analytics"),
       testId: "header-link-analytics"
     },
     {
       href: "/about",
       label: "Tentang Sistem",
-      icon: <Info className="w-3.5 h-3.5" />,
+      icon: <FuseMorphIcon name="about" size={19} />,
       active: pathname?.startsWith("/about"),
       testId: "header-link-about"
     }
@@ -349,36 +353,15 @@ export function ResponsiveHeader({
 
   const resolvedBreadcrumbs = resolveRouteBreadcrumbs(pathname, breadcrumbs);
 
-  const [wibClock, setWibClock] = useState<string>("");
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        setWibClock(
-          new Intl.DateTimeFormat("id-ID", {
-            timeZone: "Asia/Jakarta",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false
-          }).format(new Date()) + " WIB"
-        );
-      } catch {
-        setWibClock("");
-      }
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 30000);
-    return () => clearInterval(timer);
-  }, []);
-
   return (
     <>
       {/* Desktop Left Tech Intelligence Sidebar (xl+) */}
       <aside
         data-testid="tech-sidebar"
         aria-label="Navigasi Sidebar Utama"
-        className="hidden xl:flex fixed left-0 top-0 bottom-0 w-[224px] z-[450] flex-col justify-between bg-[#050c19] border-r border-slate-800/80 px-2.5 py-2.5"
+        className="hidden xl:flex fixed left-0 top-0 bottom-0 w-[228px] z-[450] flex-col justify-between bg-[#050c19] border-r border-slate-800/80 px-2.5 py-2.5"
       >
-        <div className="space-y-2 min-h-0 overflow-y-auto">
+        <div className="space-y-2.5 min-h-0 overflow-y-auto">
           <Link
             href="/"
             data-testid="sidebar-brand-link"
@@ -390,7 +373,7 @@ export function ResponsiveHeader({
               className="!w-[38px] !h-[38px] lg:!w-[44px] lg:!h-[44px] xl:!w-[52px] xl:!h-[52px] shrink-0"
             />
             <div className="w-full space-y-0.5 min-w-0">
-              <div className="text-[15px] xl:text-[15.5px] font-bold tracking-[0.03em] uppercase text-[#F3F6FB] leading-tight truncate">
+              <div className="text-[16px] font-bold tracking-[0.03em] uppercase text-[#F3F6FB] leading-tight truncate">
                 {APP_CONFIG.name}
               </div>
               <p className="text-[9.5px] font-mono font-medium uppercase tracking-[0.06em] text-sky-400/85 leading-[1.3]">
@@ -406,7 +389,7 @@ export function ResponsiveHeader({
                 key={item.href}
                 href={item.href}
                 data-testid={item.testId}
-                className={`relative flex items-center gap-2 h-9 px-2 rounded-lg text-[11.5px] transition-colors [&>svg]:w-[15px] [&>svg]:h-[15px] [&>svg]:shrink-0 ${
+                className={`relative flex items-center gap-2.5 h-[42px] px-2.5 rounded-lg text-[13.5px] transition-colors [&>svg]:w-[19px] [&>svg]:h-[19px] [&>svg]:shrink-0 ${
                   item.active
                     ? "font-semibold text-cyan-200 bg-cyan-500/[0.11] border border-cyan-400/30"
                     : "font-medium text-[#98A4B8] hover:text-[#F3F6FB] hover:bg-white/[0.04] border border-transparent"
@@ -415,7 +398,7 @@ export function ResponsiveHeader({
                 {item.active && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-cyan-400"
+                    className="absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-cyan-400"
                   />
                 )}
                 {item.icon}
@@ -490,7 +473,7 @@ export function ResponsiveHeader({
                 </Link>
                 {resolvedBreadcrumbs.map((bc, idx) => (
                   <React.Fragment key={idx}>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#657287] shrink-0" />
+                    <FuseMorphIcon name="chevron-right" size={14} className="text-[#657287]" />
                     {bc.href ? (
                       <Link
                         href={bc.href}
@@ -509,11 +492,7 @@ export function ResponsiveHeader({
 
               {/* Right Desktop Status & Actions (xl+) */}
               <div className="hidden xl:flex items-center gap-2 shrink-0">
-                {wibClock && (
-                  <span className="px-2.5 py-1 rounded-lg bg-[#060f1f]/80 border border-sky-500/20 text-[11px] font-mono text-slate-200">
-                    {wibClock}
-                  </span>
-                )}
+                <WorldClock />
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg ee-badge-healthy text-[10px] font-mono font-bold uppercase tracking-wider">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   <span>ALL SYSTEMS OPERATIONAL</span>
@@ -527,27 +506,30 @@ export function ResponsiveHeader({
                   data-testid="header-logout-button"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-rose-950/70 border border-slate-700/80 hover:border-rose-500/50 text-xs font-medium text-slate-300 hover:text-rose-200 transition-colors disabled:opacity-50"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <FuseMorphIcon name="logout" size={14} />
                   <span>{loggingOut ? "Keluar..." : "Keluar"}</span>
                 </button>
               </div>
 
-            {/* Mobile/Tablet Hamburger Button (< xl) */}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              aria-label="Toggle Menu Navigasi"
-              aria-expanded={mobileMenuOpen}
-              data-testid="mobile-menu-toggle"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="xl:hidden p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-[var(--border-default)] text-[#F3F6FB] shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
-            >
-              {mobileMenuOpen ? (
-                <X className="w-5 h-5 text-white" />
-              ) : (
-                <Menu className="w-5 h-5" />
-              )}
-            </motion.button>
+            {/* Mobile/Tablet World Clock & Hamburger (< xl) */}
+            <div className="xl:hidden flex items-center gap-2 shrink-0">
+              <WorldClock className="text-[10px] px-2 py-0.5" />
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                aria-label="Toggle Menu Navigasi"
+                aria-expanded={mobileMenuOpen}
+                data-testid="mobile-menu-toggle"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-[var(--border-default)] text-[#F3F6FB] shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+              >
+                {mobileMenuOpen ? (
+                  <FuseMorphIcon name="close" size={20} className="text-white" />
+                ) : (
+                  <FuseMorphIcon name="menu" size={20} />
+                )}
+              </motion.button>
+            </div>
           </div>
 
           {/* Mobile/Tablet Breadcrumb Row (< xl) */}
@@ -564,7 +546,7 @@ export function ResponsiveHeader({
                 </Link>
                 {resolvedBreadcrumbs.map((bc, idx) => (
                   <React.Fragment key={idx}>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#657287] shrink-0" />
+                    <FuseMorphIcon name="chevron-right" size={14} className="text-[#657287]" />
                     {bc.href ? (
                       <Link
                         href={bc.href}
