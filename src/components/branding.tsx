@@ -382,16 +382,16 @@ export function ResponsiveHeader({
           <Link
             href="/"
             data-testid="sidebar-brand-link"
-            className="block px-1.5 pt-0.5 pb-2 border-b border-slate-800/80 space-y-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
+            className="block px-1.5 pt-1 pb-2.5 border-b border-slate-800/80 space-y-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
           >
-            {/* Brand Header: 24px Logo + Live Command */}
-            <div className="flex items-center justify-between gap-1.5">
+            {/* Brand Header: Prominent Responsive Logo + Subtle Live Command pill */}
+            <div className="flex items-start justify-between gap-2">
               <EagleEyesLogo
-                size="sm"
+                size="md"
                 animateHover={false}
-                className="!w-6 !h-6 shrink-0"
+                className="!w-[38px] !h-[38px] lg:!w-[44px] lg:!h-[44px] xl:!w-[52px] xl:!h-[52px] shrink-0"
               />
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[#98A4B8] text-[8.5px] font-mono uppercase tracking-wider shrink-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-[#98A4B8]/90 text-[8.5px] font-mono uppercase tracking-wider shrink-0 mt-0.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>Live Command</span>
               </span>
@@ -399,10 +399,10 @@ export function ResponsiveHeader({
 
             {/* Application Identity */}
             <div className="space-y-0.5 min-w-0">
-              <div className="text-[13px] font-bold tracking-[0.04em] uppercase text-[#F3F6FB] leading-tight truncate">
+              <div className="text-[15px] xl:text-[15.5px] font-bold tracking-[0.03em] uppercase text-[#F3F6FB] leading-tight truncate">
                 {APP_CONFIG.name}
               </div>
-              <p className="text-[8.5px] font-mono font-medium uppercase tracking-[0.08em] text-sky-400/75 leading-[1.2]">
+              <p className="text-[9.5px] font-mono font-medium uppercase tracking-[0.06em] text-sky-400/85 leading-[1.3]">
                 TECH INTELLIGENCE MONITORING SYSTEM
               </p>
             </div>
